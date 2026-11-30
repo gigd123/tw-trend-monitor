@@ -109,3 +109,21 @@ def test_daily_quotes_are_not_limited_to_window(conn):
     daily = [c for c in f.calls if c["url"] == taifex.DAILY_URL]
     assert inst[0]["queryStartDate"] == "2023/11/13"
     assert daily[0]["queryStartDate"] == "2020/01/01"
+
+
+def test_institutional_fallback_skips_weekend():
+    """週一盤中：今天未公布，週日、週六也會被拒絕 → 退到上週五。"""
+    html = fixture_bytes("taifex_out_of_window.html")
+    monday = date(2026, 11, 30)
+
+    def responder(call):
+        if call["url"] == taifex.INST_URL:
+            return fixture_bytes("taifex_inst_all_2d.csv.raw") \
+                if call["queryEndDate"] == "2026/11/27" else html
+        return taifex_responder(call)
+
+    f = FakeFetcher(responder)
+    ingest.backfill_taifex(conn := db.connect(":memory:"), f, date(2026, 11, 20), monday,
+                           products=("MTX",), today=monday, datasets=("institutional",))
+    ends = [c["queryEndDate"] for c in f.calls if c["url"] == taifex.INST_URL]
+    assert ends == ["2026/11/30", "2026/11/27"]

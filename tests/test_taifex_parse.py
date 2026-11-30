@@ -77,3 +77,16 @@ def test_net_mismatch_raises():
 def test_window_start():
     assert taifex.window_start(date(2026, 11, 12)) == date(2023, 11, 13)
     assert taifex.window_start(date(2028, 2, 29)) == date(2025, 3, 1)
+
+
+def test_all_zero_day_is_treated_as_unpublished():
+    raw = fixture_bytes("taifex_inst_all_2d.csv.raw").decode("cp950").splitlines()
+    header, rows = raw[0], raw[1:]
+    zeroed = []
+    for line in rows:
+        cols = line.split(",")
+        if cols[0] == "2026/11/11":
+            cols = cols[:3] + ["0"] * (len(cols) - 3)
+        zeroed.append(",".join(cols))
+    out = taifex.parse_institutional("\n".join([header] + zeroed).encode("cp950"), T)
+    assert {r["trade_date"] for r in out} == {"2026-11-10"}

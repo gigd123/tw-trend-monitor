@@ -119,7 +119,12 @@ def parse_institutional(body: bytes, fetched_at: str) -> list[dict]:
         if net is not None and net != row["long_oi"] - row["short_oi"]:
             raise ParseError(f"淨額與多空不符：{r}")
         out.append(row)
-    return out
+    # 期交所正式公布前（約 15:00）可能回傳全為 0 的資料；整天全為 0 視為尚未公布，不寫入
+    by_date: dict[str, int] = {}
+    for r in out:
+        by_date[r["trade_date"]] = by_date.get(r["trade_date"], 0) + \
+            r["long_oi"] + r["short_oi"] + (r["long_trade_vol"] or 0) + (r["short_trade_vol"] or 0)
+    return [r for r in out if by_date[r["trade_date"]] > 0]
 
 
 SESSIONS = {"一般": "regular", "盤後": "after_hours", "": "regular"}
@@ -177,10 +182,17 @@ def fetch_institutional(fetcher: Fetcher, start: date, end: date,
 
     body = get(end)
     if today is not None and end >= today and is_date_error(body):
-        yesterday = today - timedelta(days=1)
-        if start > yesterday:
-            return b""  # 只查今天且尚未公布
-        body = get(yesterday)
+        # 往前找最近一個查得到的交易日（週末、假日都會被拒絕），最多退 7 天
+        e = today
+        for _ in range(7):
+            e -= timedelta(days=1)
+            if start > e:
+                return b""  # 區間內沒有已公布的交易日
+            if e.weekday() >= 5:
+                continue
+            body = get(e)
+            if not is_date_error(body):
+                break
     return body
 
 
