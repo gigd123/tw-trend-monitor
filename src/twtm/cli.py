@@ -224,6 +224,33 @@ def cmd_hedge(args, conn) -> int:
     return 0
 
 
+def cmd_stocks_backfill(args, conn) -> int:
+    from .ingest import stocks
+    res = stocks.backfill(conn, Fetcher(), args.start, args.end, force=args.force,
+                          markets=tuple(args.market) if args.market else ("TWSE", "TPEx"))
+    print(res)
+    print(f"公司基本資料：{stocks.update_company_info(conn, Fetcher())} 筆")
+    return 1 if res.stopped_reason else 0
+
+
+def cmd_stocks_update(args, conn) -> int:
+    from .ingest import stocks
+    res = stocks.update(conn, Fetcher(), days=args.days)
+    print(res)
+    print(f"公司基本資料：{stocks.update_company_info(conn, Fetcher())} 筆")
+    return 1 if res.stopped_reason else 0
+
+
+def cmd_site_build(args, conn) -> int:
+    from pathlib import Path
+    from .signals import load_config
+    from .site.export import build
+    res = build(conn, Path(args.out), load_config(args.config),
+                progress=lambda i, n: print(f"  個股分析 {i}/{n}", flush=True) if args.verbose else None)
+    print(f"網站已產生於 {args.out}：{res}")
+    return 0
+
+
 def cmd_risk_show(args, conn) -> int:
     from .risk.levels import price_weakness
     from .signals import load_config
@@ -273,7 +300,9 @@ def cmd_daily(args, conn) -> int:
         ("期貨籌碼", lambda: print(ingest.update(conn, Fetcher()))),
         ("價格", lambda: print(ingest_prices.update(conn, Fetcher()))),
         ("訊號", lambda: cmd_signals_compute(argparse.Namespace(symbol=None, config=None), conn)),
+        ("全部個股", lambda: cmd_stocks_update(argparse.Namespace(days=10), conn)),
         ("前向紀錄", lambda: print("\n".join(record(conn)) or "沒有新的交易日需要記錄")),
+        ("網站", lambda: cmd_site_build(argparse.Namespace(out="site", config=None, verbose=False), conn)),
         ("轉弱程度", lambda: cmd_risk_show(argparse.Namespace(symbol=None, days=3, config=None), conn)),
     ]
     for name, fn in steps:
@@ -368,6 +397,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sims", type=int)
     p.add_argument("--out-dir", default="reports")
     p.set_defaults(func=cmd_hedge)
+
+    sk = sub.add_parser("stocks", help="全市場個股").add_subparsers(dest="cmd", required=True)
+    p = sk.add_parser("backfill", help="回補全部個股日行情（由近到遠，可中斷續跑）")
+    p.add_argument("--start", type=_date, required=True)
+    p.add_argument("--end", type=_date)
+    p.add_argument("--market", action="append", choices=["TWSE", "TPEx"])
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_stocks_backfill)
+    p = sk.add_parser("update", help="更新最近幾天的全部個股")
+    p.add_argument("--days", type=int, default=10)
+    p.set_defaults(func=cmd_stocks_update)
+
+    st = sub.add_parser("site", help="靜態網站").add_subparsers(dest="cmd", required=True)
+    p = st.add_parser("build", help="產生網站（web/ 前端 ＋ data/ JSON）")
+    p.add_argument("--out", default="site")
+    p.add_argument("--config")
+    p.set_defaults(func=cmd_site_build)
 
     rk = sub.add_parser("risk", help="風險分數").add_subparsers(dest="cmd", required=True)
     p = rk.add_parser("show", help="價格趨勢轉弱程度")

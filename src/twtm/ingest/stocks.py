@@ -1,0 +1,143 @@
+"""全市場個股日行情回補與每日更新。
+
+- 交易日曆取自加權指數（price_daily TAIEX），由近到遠回補，最近的資料先到。
+- 寫入 price_daily（symbol＝股票代號）。
+- 除權息：參考價（收盤 − 漲跌價差）與前一日收盤不同時，推得一筆 corporate_action（source=inferred）。
+- 每一天兩個市場各一段，記在 fetch_log，可中斷續跑。
+"""
+
+from __future__ import annotations
+
+import logging
+import sqlite3
+from datetime import date, timedelta
+
+from .. import db, today_taipei, utc_now_iso
+from ..http import Fetcher
+from ..sources import stocks as src
+from .futures import SETTLE_DAYS, Result
+
+log = logging.getLogger(__name__)
+
+ADJ_TOLERANCE = 0.002     # 參考價與前日收盤差超過 0.2% 才視為除權息（排除跳動單位誤差）
+
+
+def trading_days(conn: sqlite3.Connection, start: date, end: date) -> list[date]:
+    rows = conn.execute("SELECT trade_date FROM price_daily WHERE symbol='TAIEX' "
+                        "AND trade_date BETWEEN ? AND ? ORDER BY trade_date DESC",
+                        (start.isoformat(), end.isoformat())).fetchall()
+    return [date.fromisoformat(r[0]) for r in rows]
+
+
+def _store(conn: sqlite3.Connection, quotes: list[dict], source: str) -> int:
+    rows = [{k: q[k] for k in ("symbol", "trade_date", "open", "high", "low", "close",
+                               "volume", "turnover")} | {"source": source, "fetched_at": q["fetched_at"]}
+            for q in quotes if q["close"] is not None]
+    n = db.upsert(conn, "price_daily", rows, ("symbol", "trade_date"))
+    now = utc_now_iso()
+    conn.executemany(
+        "INSERT INTO stock_info(symbol, name, market, updated_at) VALUES (?, ?, ?, ?) "
+        "ON CONFLICT(symbol) DO UPDATE SET name=excluded.name, market=excluded.market, "
+        "updated_at=excluded.updated_at",
+        [(q["symbol"], q["name"], q["market"], now) for q in quotes])
+    return n
+
+
+def infer_adjustments(conn: sqlite3.Connection, quotes: list[dict]) -> int:
+    """參考價 ≠ 前一日收盤 → 推得除權息。需要前一交易日的收盤已在資料庫。"""
+    out = []
+    for q in quotes:
+        if q["change"] is None or q["close"] is None:
+            continue
+        prev = conn.execute("SELECT close FROM price_daily WHERE symbol=? AND trade_date<? "
+                            "AND close IS NOT NULL ORDER BY trade_date DESC LIMIT 1",
+                            (q["symbol"], q["trade_date"])).fetchone()
+        if not prev or not prev[0]:
+            continue
+        ref = q["close"] - q["change"]
+        if ref > 0 and abs(ref / prev[0] - 1) > ADJ_TOLERANCE:
+            out.append({"symbol": q["symbol"], "ex_date": q["trade_date"], "action": "inferred",
+                        "prev_close": prev[0], "ref_price": round(ref, 4), "value": prev[0] - ref,
+                        "source": "inferred", "fetched_at": q["fetched_at"]})
+    return db.upsert(conn, "corporate_action", out, ("symbol", "ex_date", "action"))
+
+
+def _day(conn, fetcher, d: date, market: str, force: bool, today: date, result: Result):
+    source = "twse" if market == "TWSE" else "tpex"
+    key = d.isoformat()
+    if not force and db.chunk_done(conn, source, "stock_daily", "*", key, key):
+        result.chunks_skipped += 1
+        return
+    body = (src.fetch_twse_daily if market == "TWSE" else src.fetch_tpex_daily)(fetcher, d)
+    db.save_raw(conn, source, "stock_daily", {"date": key}, 200, body)
+    quotes = (src.parse_twse_daily if market == "TWSE" else src.parse_tpex_daily)(body, utc_now_iso())
+    result.rows_written += _store(conn, quotes, source)
+    result.chunks_fetched += 1
+    if d < today - timedelta(days=SETTLE_DAYS):
+        db.log_chunk(conn, source, "stock_daily", "*", key, key, len(quotes),
+                     "ok" if quotes else "empty")
+    conn.commit()
+    log.info("%s 個股 %s：%d 檔", market, key, len(quotes))
+    return quotes
+
+
+def backfill(conn: sqlite3.Connection, fetcher: Fetcher, start: date, end: date | None = None,
+             *, markets=("TWSE", "TPEx"), force: bool = False, today: date | None = None) -> Result:
+    """由近到遠回補；單一市場失敗不影響另一個市場。"""
+    today = today or today_taipei()
+    result = Result()
+    errors = []
+    days = trading_days(conn, start, min(end or today, today))
+    for market in markets:
+        try:
+            for d in days:
+                _day(conn, fetcher, d, market, force, today, result)
+        except Exception as e:  # noqa: BLE001
+            conn.commit()
+            errors.append(f"{market}：{type(e).__name__}: {e}")
+            log.error("%s", errors[-1])
+    # 除權息推算要等前一日收盤都到齊，最後依日期由遠到近補算
+    infer_range(conn, start, min(end or today, today))
+    if errors:
+        result.stopped_reason = "；".join(errors) + "（重跑會從中斷處繼續）"
+    return result
+
+
+def infer_range(conn: sqlite3.Connection, start: date, end: date) -> int:
+    """從已保存的原始回應重新推算除權息（不需要重新抓）。"""
+    n = 0
+    rows = conn.execute(
+        "SELECT source, params, body, id FROM raw_fetch WHERE url='stock_daily' ORDER BY id").fetchall()
+    import json as _json
+    import zlib
+    latest: dict[tuple[str, str], bytes] = {}
+    for r in rows:
+        d = _json.loads(r["params"])["date"]
+        if start.isoformat() <= d <= end.isoformat():
+            latest[(r["source"], d)] = zlib.decompress(r["body"])
+    for (source, d), body in sorted(latest.items(), key=lambda x: x[0][1]):
+        parse = src.parse_twse_daily if source == "twse" else src.parse_tpex_daily
+        try:
+            n += infer_adjustments(conn, parse(body, utc_now_iso()))
+        except Exception as e:  # noqa: BLE001
+            log.warning("推算除權息失敗 %s %s：%s", source, d, e)
+    conn.commit()
+    return n
+
+
+def update_company_info(conn: sqlite3.Connection, fetcher: Fetcher) -> int:
+    n = 0
+    for market in ("TWSE", "TPEx"):
+        rows = src.parse_company_info(src.fetch_company_info(fetcher, market), market)
+        conn.executemany(
+            "UPDATE stock_info SET industry_code=?, industry=?, capital=? WHERE symbol=?",
+            [(r["industry_code"], r["industry"], r["capital"], r["symbol"]) for r in rows])
+        n += len(rows)
+    conn.commit()
+    return n
+
+
+def update(conn: sqlite3.Connection, fetcher: Fetcher, days: int = 10,
+           today: date | None = None) -> Result:
+    today = today or today_taipei()
+    return backfill(conn, fetcher, today - timedelta(days=days), today, force=True, today=today)

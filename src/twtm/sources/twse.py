@@ -42,7 +42,7 @@ def num(s) -> float | None:
     if isinstance(s, (int, float)):
         return float(s)
     s = s.replace(",", "").replace("+", "").strip()
-    if s in ("", "--", "---", "-", "X0.00"):
+    if s == "" or set(s) <= {"-"} or s in ("X0.00", "除權", "除息", "除權息"):
         return None
     return float(s)
 

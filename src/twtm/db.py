@@ -20,9 +20,9 @@ from . import utc_now_iso
 DEFAULT_DB = Path(os.environ.get("TWTM_DB", "data/twtm.db"))
 
 # 數字越大越優先。低優先來源不能覆蓋高優先來源的資料。
-SOURCE_PRIORITY = {"taifex": 2, "twse": 2, "tpex": 2, "yahoo": 1, "finmind": 1}
+SOURCE_PRIORITY = {"taifex": 2, "twse": 2, "tpex": 2, "yahoo": 1, "finmind": 1, "inferred": 0}
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -158,6 +158,17 @@ CREATE TABLE IF NOT EXISTS forward_log (
     recorded_at  TEXT NOT NULL,   -- UTC
     late         INTEGER NOT NULL,-- 1 = 超過下一個交易日開盤才記錄（補記）
     PRIMARY KEY (trade_date, symbol, rule_version)
+);
+
+-- ===== v5：個股基本資料 =====
+CREATE TABLE IF NOT EXISTS stock_info (
+    symbol        TEXT PRIMARY KEY,
+    name          TEXT NOT NULL,     -- 行情表上的證券名稱
+    market        TEXT NOT NULL,     -- TWSE | TPEx
+    industry_code TEXT,
+    industry      TEXT,
+    capital       REAL,              -- 實收資本額（元）；ETF 等為 NULL
+    updated_at    TEXT NOT NULL
 );
 """
 

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>台股趨勢監控</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">台股趨勢監控</div>
+  <div class="asof" id="asof">載入中…</div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="market" role="tab">市場總覽</button>
+  <button class="tab" data-tab="stock" role="tab">個股查詢</button>
+  <button class="tab" data-tab="sectors" role="tab">產業強弱</button>
+</nav>
+
+<main>
+  <section id="tab-market" class="panel active">
+    <div id="env"></div>
+    <h2 class="section-title">主要指數</h2>
+    <div id="indices" class="grid"></div>
+  </section>
+
+  <section id="tab-stock" class="panel">
+    <div class="search">
+      <input id="q" type="search" inputmode="search" autocomplete="off"
+             placeholder="輸入股票代號或名稱，例如 2330、台積電">
+      <ul id="suggest" class="suggest" hidden></ul>
+    </div>
+    <div id="stock"></div>
+  </section>
+
+  <section id="tab-sectors" class="panel">
+    <h2 class="section-title">產業強弱（依官方產業分類）</h2>
+    <p class="muted small">排名依站上 20 日線比例、20 日與 5 日報酬中位數綜合計算。官方產業分類較粗，例如 PCB、CCL 都歸在電子零組件。</p>
+    <div id="sectors"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p id="notes"></p>
+  <p class="small muted">資料來源：臺灣證券交易所、證券櫃檯買賣中心、臺灣期貨交易所、Yahoo Finance（美股指數）。
+    圖表：<a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a>。</p>
+</footer>
+
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

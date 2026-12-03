@@ -1,0 +1,299 @@
+/* 台股趨勢監控：前端（不需要建置工具）。資料來自 data/*.json。 */
+"use strict";
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (v, d = 2) => (v == null || isNaN(v) ? "—" : Number(v).toLocaleString("zh-TW", { minimumFractionDigits: d, maximumFractionDigits: d }));
+const pct = (v, d = 1) => (v == null || isNaN(v) ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`);
+const cls = (v) => (v == null ? "" : v > 0 ? "up" : v < 0 ? "down" : "flat");
+const trendCls = (l) => ({ 偏多: "bull", 偏空: "bear", 震盪: "side" }[l] || "");
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const state = { market: null, index: null, shards: {}, charts: [] };
+
+async function getJSON(path) {
+  const r = await fetch(path, { cache: "no-cache" });
+  if (!r.ok) throw new Error(`${path}: ${r.status}`);
+  return r.json();
+}
+
+/* ---------------- 分頁 ---------------- */
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+function showTab(name) {
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
+  state.charts.forEach((c) => c.resize());
+}
+
+/* ---------------- 圖表 ---------------- */
+function drawChart(el, ch, { volume = false } = {}) {
+  if (!window.LightweightCharts || !ch || !ch.t.length) return;
+  const chart = LightweightCharts.createChart(el, {
+    autoSize: true,
+    layout: { background: { color: "transparent" }, textColor: css("--muted"), fontSize: 11 },
+    grid: { vertLines: { color: css("--line") }, horzLines: { color: css("--line") } },
+    rightPriceScale: { borderColor: css("--line") },
+    timeScale: { borderColor: css("--line") },
+    localization: { locale: "zh-TW" },
+  });
+  const up = css("--up"), down = css("--down");
+  const candles = chart.addCandlestickSeries({ upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down });
+  candles.setData(ch.t.map((t, i) => ({ time: t, open: ch.o[i], high: ch.h[i], low: ch.l[i], close: ch.c[i] })));
+  const line = (key, color) => {
+    const s = chart.addLineSeries({ color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+    s.setData(ch.t.map((t, i) => (ch[key][i] == null ? { time: t } : { time: t, value: ch[key][i] })));
+  };
+  line("ma10", "#c08a1e"); line("ma20", "#8a5cf6"); line("ma60", "#2b8fd6");
+  if (volume && ch.v && ch.v.length) {
+    const v = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", color: css("--line") });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+    v.setData(ch.t.map((t, i) => ({ time: t, value: ch.v[i] || 0, color: ch.c[i] >= (ch.o[i] ?? ch.c[i]) ? up + "66" : down + "66" })));
+  }
+  chart.timeScale().fitContent();
+  state.charts.push(chart);
+  return { chart, candles };
+}
+
+/* ---------------- 短中長線 ---------------- */
+function trendBlock(tr, id) {
+  const names = { short: "短線", mid: "中線", long: "長線" };
+  const chips = Object.entries(names).map(([k, n]) =>
+    `<button class="chip ${trendCls(tr[k].label)}" data-k="${k}" data-id="${id}">${n} <b>${esc(tr[k].label)}</b></button>`).join("");
+  const lists = Object.entries(names).map(([k, n]) =>
+    `<ul class="reasons" data-list="${id}-${k}" hidden><li class="muted">${n}（${esc(tr[k].score)}）</li>${tr[k].reasons.map((r) =>
+      `<li class="${r.ok === null ? "na" : r.ok ? "ok" : "no"}">${esc(r.text)}</li>`).join("")}</ul>`).join("");
+  return `<div class="chips">${chips}</div>${lists}`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".chip[data-k]");
+  if (!b) return;
+  const id = b.dataset.id;
+  document.querySelectorAll(`[data-list^="${id}-"]`).forEach((ul) => {
+    ul.hidden = ul.dataset.list === `${id}-${b.dataset.k}` ? !ul.hidden : true;
+  });
+});
+function weakLine(w) {
+  if (!w || w.level == null) return "";
+  const c = w.level >= 2 ? "down" : w.level === 1 ? "flat" : "up";
+  return `<div class="weak">價格轉弱程度：<b class="${c}">${esc(w.label)}</b>${w.days ? `（已 ${w.days} 日）` : ""}</div>`;
+}
+
+/* ---------------- 市場總覽 ---------------- */
+function renderMarket(m) {
+  $("#asof").textContent = `資料日期 ${m.data_date || "—"}・更新 ${new Date(m.generated_at).toLocaleString("zh-TW", { hour12: false })}`;
+  $("#notes").innerHTML = m.notes.map(esc).join("<br>");
+  const env = m.environment;
+  if (env) {
+    const badge = { 防禦模式: "defense", 選擇性做多: "select", 積極做多: "attack" }[env.state] || "";
+    const b = m.breadth || {};
+    $("#env").innerHTML = `<div class="card">
+      <div class="row"><h3>市場環境</h3><span class="badge ${badge}">${esc(env.state)}</span></div>
+      <p>${esc(env.note)}</p>
+      <ul class="reasons">${env.reasons.map((r) => `<li class="na">${esc(r)}</li>`).join("")}</ul>
+      <p class="small muted">全市場 ${b.n ?? "—"} 檔個股・近 5 日漲停 ${b.limit_up_5 ?? "—"} 檔次</p></div>`;
+  }
+  $("#indices").innerHTML = m.indices.map((x, i) => `<div class="card">
+      <div class="row"><h3>${esc(x.name)}</h3><span class="small muted">${esc(x.date)}</span></div>
+      <div class="row"><span class="price">${fmt(x.close)}</span>
+        <span class="num ${cls(x.chg1)}">${pct(x.chg1, 2)}</span></div>
+      <div class="small muted num">5 日 <span class="${cls(x.chg5)}">${pct(x.chg5)}</span>・20 日 <span class="${cls(x.chg20)}">${pct(x.chg20)}</span>・60 日 <span class="${cls(x.chg60)}">${pct(x.chg60)}</span>・距一年高 ${pct(x.dd252)}</div>
+      ${trendBlock(x.trend, `idx${i}`)}${weakLine(x.weakness)}
+      <div class="chart" id="ichart${i}"></div>
+      <div class="small muted legend"><span style="color:#c08a1e">━ 10 日</span>　<span style="color:#8a5cf6">━ 20 日</span>　<span style="color:#2b8fd6">━ 季線</span></div></div>`).join("");
+  m.indices.forEach((x, i) => drawChart($(`#ichart${i}`), x.chart));
+  renderSectors(m.sectors);
+}
+
+function renderSectors(rows) {
+  $("#sectors").innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>產業</th><th>排名</th><th>分類</th><th>家數</th><th>站上20日線</th><th>站上季線</th><th>5日中位數</th><th>20日中位數</th><th>5日漲停</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td>${esc(r.industry)}</td><td>${r.rank}</td>
+      <td class="${r.tier === "主流候選" ? "up" : r.tier === "弱勢" ? "down" : ""}">${esc(r.tier)}</td><td>${r.n}</td>
+      <td>${pct(r.above_ma20, 0).replace("+", "")}</td><td>${pct(r.above_ma60, 0).replace("+", "")}</td>
+      <td class="${cls(r.ret5)}">${pct(r.ret5)}</td><td class="${cls(r.ret20)}">${pct(r.ret20)}</td><td>${r.limit_up_5}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+/* ---------------- 搜尋 ---------------- */
+const q = $("#q"), sug = $("#suggest");
+let selIdx = -1, matches = [];
+q.addEventListener("input", () => {
+  const s = q.value.trim().toUpperCase();
+  if (!s || !state.index) { sug.hidden = true; return; }
+  matches = state.index.filter(([c, n]) => c.startsWith(s) || n.toUpperCase().includes(s)).slice(0, 20);
+  selIdx = -1;
+  sug.innerHTML = matches.map(([c, n, mk, ind], i) => `<li data-i="${i}"><span><b>${esc(c)}</b> ${esc(n)}</span><span class="muted small">${mk === "TPEx" ? "上櫃" : "上市"} ${esc(ind)}</span></li>`).join("");
+  sug.hidden = !matches.length;
+});
+q.addEventListener("keydown", (e) => {
+  if (sug.hidden) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    selIdx = (selIdx + (e.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+    sug.querySelectorAll("li").forEach((li, i) => li.classList.toggle("sel", i === selIdx));
+  } else if (e.key === "Enter") {
+    const m = matches[selIdx >= 0 ? selIdx : 0];
+    if (m) openStock(m[0]);
+  }
+});
+sug.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) openStock(matches[+li.dataset.i][0]); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".search")) sug.hidden = true; });
+
+async function openStock(code) {
+  sug.hidden = true; q.value = code; showTab("stock");
+  history.replaceState(null, "", `#${code}`);
+  const key = code.slice(0, 2);
+  $("#stock").innerHTML = `<p class="muted">載入 ${esc(code)}…</p>`;
+  try {
+    state.shards[key] ||= await getJSON(`data/stocks/${key}.json`);
+    const s = state.shards[key][code];
+    if (!s) throw new Error("查無資料");
+    renderStock(s);
+  } catch (e) { $("#stock").innerHTML = `<p class="warnbox">無法載入 ${esc(code)}：${esc(e.message)}</p>`; }
+}
+
+/* ---------------- 個股 ---------------- */
+function renderStock(s) {
+  state.charts = state.charts.filter((c) => { try { return c.options() && true; } catch { return false; } });
+  const sizeTxt = s.capital_e != null ? `股本 ${fmt(s.capital_e, 1)} 億（${s.size}）` : "股本 —";
+  $("#stock").innerHTML = `
+  <div class="card">
+    <div class="row"><h3>${esc(s.symbol)} ${esc(s.name)}</h3>
+      <span class="small muted">${s.market === "TPEx" ? "上櫃" : "上市"}・${esc(s.industry || "—")}・${esc(s.date)}</span></div>
+    <div class="row"><span class="price">${fmt(s.close)}</span><span class="num ${cls(s.chg1)}">${pct(s.chg1, 2)}</span></div>
+    <div class="small muted num">5 日 <span class="${cls(s.chg5)}">${pct(s.chg5)}</span>・20 日 <span class="${cls(s.chg20)}">${pct(s.chg20)}</span>・60 日 <span class="${cls(s.chg60)}">${pct(s.chg60)}</span>・距一年高 ${pct(s.dd252)}</div>
+    <div class="small muted">${sizeTxt}・20 日均成交 ${s.turnover20_e != null ? fmt(s.turnover20_e, 2) + " 億" : "—"}・ATR ${fmt(s.atr)}</div>
+    ${trendBlock(s.trend, "stk")}${weakLine(s.weakness)}
+    <div class="chart big" id="schart"></div>
+    <div class="small muted legend"><span style="color:#c08a1e">━ 10 日線</span>　<span style="color:#8a5cf6">━ 20 日線</span>　<span style="color:#2b8fd6">━ 季線</span></div>
+  </div>
+  <div class="two" style="margin-top:12px">
+    <div class="card"><h3>策略檢查（主流動能波段）</h3>
+      <ul class="checks">${s.checks.map((c) => `<li class="${c.ok === null ? "na" : c.ok ? "ok" : "no"}"><span class="stage">${esc(c.stage)}</span><span>${esc(c.text)}</span></li>`).join("")}</ul>
+      <p class="small muted">大戶籌碼、大單、財務狀況尚未納入。規則尚未經過回測驗證。</p>
+    </div>
+    <div class="card"><h3>停損停利試算</h3>
+      <div class="calc">
+        <label>買進價<input id="entry" type="number" inputmode="decimal" step="0.01" placeholder="${fmt(s.close)}"></label>
+        <label>交易資金（元）<input id="capital" type="number" inputmode="numeric" step="10000" placeholder="1000000"></label>
+        <label>單筆風險（%）<input id="risk" type="number" inputmode="decimal" step="0.1" value="1"></label>
+      </div>
+      <div id="calcout"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>目前價格以下的防守位置</h3>
+    <div class="table-wrap"><table><thead><tr><th>位置</th><th>價格</th><th>距收盤</th></tr></thead>
+    <tbody>${s.supports.filter((x) => x.price < s.close * 1.0001).slice(0, 10).map((x) =>
+      `<tr><td>${esc(x.note)}</td><td>${fmt(x.price)}</td><td class="down">${pct(x.price / s.close - 1)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">無</td></tr>`}</tbody></table></div>
+  </div>`;
+  const drawn = drawChart($("#schart"), s.chart, { volume: true });
+  const recalc = () => { $("#calcout").innerHTML = calcStops(s, drawn); };
+  ["entry", "capital", "risk"].forEach((id) => {
+    const el = $(`#${id}`);
+    try { const v = localStorage.getItem(`twtm.${id}.${id === "entry" ? s.symbol : "all"}`); if (v) el.value = v; } catch {}
+    el.addEventListener("input", () => {
+      try { localStorage.setItem(`twtm.${id}.${id === "entry" ? s.symbol : "all"}`, el.value); } catch {}
+      recalc();
+    });
+  });
+  recalc();
+}
+
+/* 台股升降單位 */
+function tick(p) { return p < 10 ? 0.01 : p < 50 ? 0.05 : p < 100 ? 0.1 : p < 500 ? 0.5 : p < 1000 ? 1 : 5; }
+const floorTick = (p) => { const t = tick(p); return Math.floor(p / t + 1e-9) * t; };
+const ceilTick = (p) => { const t = tick(p); return Math.ceil(p / t - 1e-9) * t; };
+
+/* 依策略第五階段：原始停損 → 缺口／均線移動停損；停利以 R 倍數與等幅測量作參考 */
+function calcStops(s, drawn) {
+  const entry = parseFloat($("#entry").value) || s.close;
+  const capital = parseFloat($("#capital").value) || 0;
+  const riskPct = (parseFloat($("#risk").value) || 1) / 100;
+  const atr = s.atr || s.close * 0.03;
+  const buf = 0.3 * atr;
+  const notes = [];
+
+  // 1. 原始停損：買進價下方最近的結構支撐（缺口、突破位、轉折低點、20／60 日線），在 3 ATR 以內
+  const below = s.supports.filter((x) => x.price < entry * 0.995 && x.price >= entry - 3 * atr && x.kind !== "ma10");
+  let initial, basis;
+  if (below.length) {
+    const sup = below[0];
+    initial = floorTick(sup.price - buf);
+    basis = `${sup.note} ${fmt(sup.price)} 再扣 0.3 ATR`;
+  } else {
+    initial = floorTick(entry - 2 * atr);
+    basis = "3 ATR 內沒有結構支撐，採用 2 ATR";
+    notes.push("結構支撐離買進價過遠，停損較寬，建議降低部位。");
+  }
+  const risk = entry - initial;
+  if (risk / entry > 0.1) notes.push(`停損距離 ${pct(risk / entry)}，超過 10%，風險偏高。`);
+
+  // 2. 移動停損：股價已高於買進價時，取未回補缺口／上揚的 20 日線；
+  //    10 日線只在「上揚、連 2 日收在其上、已獲利 1R 以上」時才使用（避免機械式上移）
+  let trail = initial, trailBasis = "尚未獲利，維持原始停損";
+  if (s.close > entry) {
+    const cands = [];
+    s.supports.filter((x) => x.kind === "gap" && x.price < s.close && x.price > initial).forEach((x) => cands.push([x.price - buf, `${x.note}`]));
+    if (s.ma20_rising && s.ma.ma20 < s.close) cands.push([s.ma.ma20 - buf, "上揚的 20 日線"]);
+    if (s.ma10_rising && s.last2_above_ma10 && s.close - entry >= risk && s.ma.ma10 < s.close) cands.push([s.ma.ma10 - buf, "上揚的 10 日線（已獲利 1R 以上）"]);
+    const best = cands.filter(([p]) => p > initial).sort((a, b) => b[0] - a[0])[0];
+    if (best) { trail = floorTick(best[0]); trailBasis = `${best[1]} 再扣 0.3 ATR`; }
+    else trailBasis = "尚無更高的有效防守位置";
+  }
+  const broken = s.close < trail;
+
+  // 3. 停利參考
+  const t2 = ceilTick(entry + 2 * risk), t3 = ceilTick(entry + 3 * risk);
+  const bo = (s.patterns || []).find((p) => p.type === "A" && p.range_low);
+  const mm = bo ? ceilTick(bo.level + (bo.level - bo.range_low)) : null;
+
+  // 4. 部位試算
+  let size = "";
+  if (capital > 0 && risk > 0) {
+    const sharesByRisk = capital * riskPct / risk;
+    const shares = Math.floor(Math.min(sharesByRisk, capital / entry));
+    const amt = sharesByRisk * entry;
+    const lots = Math.floor(shares / 1000);
+    const qty = lots >= 1 ? `${lots.toLocaleString()} 張` + (shares % 1000 >= 100 ? `＋${shares % 1000} 股` : "") : `${shares.toLocaleString()} 股（零股）`;
+    size = `<div><div class="k">建議部位（風險 ${pct(riskPct, 1).replace("+", "")}）</div><div class="v">${qty}</div>
+      <div class="d">約 ${fmt(Math.min(amt, capital), 0)} 元${amt > capital ? "（超過資金上限）" : ""}；停損時虧損約 ${fmt(capital * riskPct, 0)} 元（未計手續費與跳空）</div></div>`;
+  }
+
+  // 把停損畫在圖上
+  if (drawn) {
+    (drawn.lines || []).forEach((l) => drawn.candles.removePriceLine(l));
+    drawn.lines = [
+      drawn.candles.createPriceLine({ price: entry, color: css("--accent"), lineWidth: 1, lineStyle: 2, title: "買進" }),
+      drawn.candles.createPriceLine({ price: trail, color: css("--down"), lineWidth: 1, lineStyle: 0, title: "停損" }),
+      drawn.candles.createPriceLine({ price: t2, color: css("--up"), lineWidth: 1, lineStyle: 2, title: "2R" }),
+    ];
+  }
+
+  return `<div class="out">
+      <div><div class="k">原始停損</div><div class="v down">${fmt(initial)}</div><div class="d">${esc(basis)}（${pct(initial / entry - 1)}）</div></div>
+      <div><div class="k">目前移動停損</div><div class="v down">${fmt(trail)}</div><div class="d">${esc(trailBasis)}</div></div>
+      <div><div class="k">停利參考 2R ／ 3R</div><div class="v up">${fmt(t2)} ／ ${fmt(t3)}</div><div class="d">每 1R ＝ ${fmt(risk)}（${pct(risk / entry)}）</div></div>
+      ${mm ? `<div><div class="k">等幅測量目標</div><div class="v up">${fmt(mm)}</div><div class="d">突破位 ${fmt(bo.level)} ＋ 整理區高度</div></div>` : ""}
+      ${size}
+    </div>
+    ${broken ? `<div class="warnbox">收盤 ${fmt(s.close)} 已跌破移動停損 ${fmt(trail)}：依規則應評估出場。</div>` : ""}
+    ${notes.map((n) => `<div class="warnbox">${esc(n)}</div>`).join("")}
+    <p class="small muted" style="margin-top:10px">出場優先順序：</p>
+    <ol class="exit">
+      <li>原始停損：收盤跌破，代表進場理由失效</li>
+      <li>缺口防守：關鍵突破缺口以收盤價失守，重新評估</li>
+      <li>均線防守：趨勢均線失守，視情況減碼或出場</li>
+      <li>族群退潮：所屬產業轉弱（見產業強弱），即使個股未跌破也要留意</li>
+    </ol>
+    <p class="small muted">停利以移動停損為主，2R／3R 與等幅測量只是參考。以收盤價判斷，不因盤中觸及就出場。</p>`;
+}
+
+/* ---------------- 啟動 ---------------- */
+(async () => {
+  try {
+    state.market = await getJSON("data/market.json");
+    renderMarket(state.market);
+  } catch (e) { $("#env").innerHTML = `<p class="warnbox">無法載入市場資料：${esc(e.message)}</p>`; }
+  try { state.index = await getJSON("data/stocks/index.json"); } catch {}
+  const code = decodeURIComponent(location.hash.slice(1));
+  if (code) openStock(code);
+})();

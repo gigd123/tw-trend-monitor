@@ -29,9 +29,13 @@ def load_bars(conn: sqlite3.Connection, symbol: str, *, adjust: bool = True,
         "SELECT trade_date, open, high, low, close, volume, turnover FROM price_daily "
         "WHERE symbol=? AND trade_date BETWEEN ? AND ? ORDER BY trade_date",
         (symbol, start, end)).fetchall()
+    # 同一除權息日可能同時有官方資料與由參考價推得的資料；每個日期只取一筆（官方優先）
     actions = conn.execute(
-        "SELECT ex_date, ref_price / prev_close AS f FROM corporate_action "
-        "WHERE symbol=? AND prev_close > 0 AND ref_price > 0 ORDER BY ex_date DESC",
+        "SELECT ex_date, ref_price / prev_close AS f FROM ("
+        "  SELECT ex_date, ref_price, prev_close, ROW_NUMBER() OVER ("
+        "    PARTITION BY ex_date ORDER BY CASE source WHEN 'inferred' THEN 1 ELSE 0 END) AS rn"
+        "  FROM corporate_action WHERE symbol=? AND prev_close > 0 AND ref_price > 0"
+        ") WHERE rn = 1 ORDER BY ex_date DESC",
         (symbol,)).fetchall()
     ex_dates = {a["ex_date"] for a in actions}
 

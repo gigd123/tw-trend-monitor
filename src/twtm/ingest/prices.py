@@ -29,6 +29,8 @@ INSTRUMENTS = [
     ("2330", "台積電", "stock", "TWSE", "TWD"),
     ("^SOX", "費城半導體指數", "index", "US", "USD"),
     ("^IXIC", "Nasdaq 綜合指數", "index", "US", "USD"),
+    ("^GSPC", "S&P 500", "index", "US", "USD"),
+    ("^DJI", "道瓊工業指數", "index", "US", "USD"),
 ]
 
 PRICE_KEY = ("symbol", "trade_date")
@@ -82,7 +84,7 @@ def datasets() -> list[Dataset]:
         *[Dataset("yahoo", "chart", sym, HISTORY_START, None, y,
                   lambda f, s, e, sym=sym: yahoo.fetch_chart(f, sym, s, e),
                   lambda b, t, sym=sym: yahoo.parse_chart(b, sym, t), "price_daily", PRICE_KEY)
-          for sym in ("^SOX", "^IXIC")],
+          for sym in ("^SOX", "^IXIC", "^GSPC", "^DJI")],
     ]
 
 

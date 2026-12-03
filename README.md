@@ -2,7 +2,25 @@
 
 個人使用的台股多空趨勢與資金風險監控系統。透過短、中、長線市場指標，辨識台股趨勢轉弱的早期訊號，協助管理持股水位。
 
-目前階段：**期貨避險回測 hedge-v1 完成、前向紀錄進行中**。最新結果見 [reports/hedge-v1/summary.md](reports/hedge-v1/summary.md)。
+目前階段：**個人網站 v1**（市場總覽、個股查詢與停損停利試算、產業強弱）。上線步驟見 [docs/deploy.md](docs/deploy.md)。
+
+## 網站
+
+每天收盤後產生的靜態網站（個人測試用，請用 Cloudflare Access 鎖起來）：
+
+- **市場總覽**：S&P 500、Nasdaq、費半、道瓊、加權、櫃買的短中長線多空與判斷原因、近 3 個月 K 線；
+  依「主流動能波段」策略第一階段判斷市場環境（積極做多／選擇性做多／防禦模式）。
+- **個股查詢**：輸入代號或名稱 → 短中長線、價格轉弱程度、策略檢查清單、進場型態；
+  輸入買進價 → 原始停損、移動停損、停利參考、部位試算。
+- **產業強弱**：官方產業分類的強弱排名。
+
+```bash
+twtm stocks backfill --start 2025-09-15   # 首次：全部上市櫃個股約 14 個月
+twtm site build                           # 產生 site/
+python -m http.server 8000 --directory site
+```
+
+規則對照與限制：[docs/strategy-momentum-swing.md](docs/strategy-momentum-swing.md)。個股進出場規則**尚未回測驗證**。
 
 ## 文件
 
