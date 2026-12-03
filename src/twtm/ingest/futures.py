@@ -165,5 +165,8 @@ def update(conn: sqlite3.Connection, fetcher: Fetcher, days: int = 10,
            today: date | None = None) -> Result:
     """每日更新：重新抓最近 days 天（涵蓋假日與官方事後修正）。"""
     today = today or today_taipei()
-    return backfill_taifex(conn, fetcher, today - timedelta(days=days), today,
-                           force=True, today=today)
+    start = today - timedelta(days=days)
+    last = conn.execute("SELECT MAX(trade_date) FROM fut_institutional WHERE source='taifex'").fetchone()[0]
+    if last:   # 上次更新更早時，從上次最後一天往後補齊
+        start = min(start, date.fromisoformat(last) - timedelta(days=3))
+    return backfill_taifex(conn, fetcher, start, today, force=True, today=today)

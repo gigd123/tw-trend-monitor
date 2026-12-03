@@ -162,5 +162,11 @@ def update_company_info(conn: sqlite3.Connection, fetcher: Fetcher) -> int:
 
 def update(conn: sqlite3.Connection, fetcher: Fetcher, days: int = 10,
            today: date | None = None) -> Result:
+    """更新最近 days 天；如果上次更新更早，從上次最後一天往後補齊（隔很久沒更新也不會漏）。"""
     today = today or today_taipei()
-    return backfill(conn, fetcher, today - timedelta(days=days), today, force=True, today=today)
+    start = today - timedelta(days=days)
+    last = conn.execute("SELECT MAX(trade_date) FROM price_daily WHERE source IN ('twse','tpex') "
+                        "AND symbol IN (SELECT symbol FROM stock_info)").fetchone()[0]
+    if last:
+        start = min(start, date.fromisoformat(last) - timedelta(days=3))
+    return backfill(conn, fetcher, start, today, force=True, today=today)

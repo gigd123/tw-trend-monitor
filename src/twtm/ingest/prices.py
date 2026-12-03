@@ -154,6 +154,11 @@ def backfill(conn: sqlite3.Connection, fetcher: Fetcher, start: date = HISTORY_S
 
 def update(conn: sqlite3.Connection, fetcher: Fetcher, days: int = 35,
            today: date | None = None) -> Result:
-    """每日更新：重抓最近 days 天所在的月份／年份。"""
+    """每日更新：重抓最近 days 天所在的月份／年份；上次更新更早時，從上次最後一天往後補齊。"""
     today = today or today_taipei()
-    return backfill(conn, fetcher, today - timedelta(days=days), today, force=True, today=today)
+    start = today - timedelta(days=days)
+    last = conn.execute("SELECT MAX(trade_date) FROM price_daily WHERE symbol='TAIEX' "
+                        "AND close IS NOT NULL").fetchone()[0]
+    if last:
+        start = min(start, date.fromisoformat(last) - timedelta(days=3))
+    return backfill(conn, fetcher, start, today, force=True, today=today)

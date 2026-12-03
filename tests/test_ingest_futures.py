@@ -127,3 +127,14 @@ def test_institutional_fallback_skips_weekend():
                            products=("MTX",), today=monday, datasets=("institutional",))
     ends = [c["queryEndDate"] for c in f.calls if c["url"] == taifex.INST_URL]
     assert ends == ["2026/11/30", "2026/11/27"]
+
+
+def test_update_catches_up_after_long_gap(conn):
+    """上次更新在一個月前：每日更新要從上次最後一天往後補，不只抓最近 10 天。"""
+    db.upsert(conn, "fut_institutional", [{
+        "trade_date": "2026-10-09", "product": "TX", "investor": "foreign", "long_oi": 1, "short_oi": 1,
+        "source": "taifex", "fetched_at": "t"}], ingest.INST_KEY)
+    f = FakeFetcher(taifex_responder)
+    ingest.update(conn, f, days=3, today=TODAY)
+    starts = sorted(c["queryStartDate"] for c in f.calls if c["url"] == taifex.INST_URL)
+    assert starts[0] == "2026/10/06"
