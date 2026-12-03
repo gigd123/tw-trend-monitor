@@ -1,6 +1,6 @@
 # 網站上線步驟（Windows，個人測試用）
 
-目標：家裡電腦每天收盤後更新資料、產生網站，部署到 Cloudflare Pages；用 Cloudflare Access 限定只有自己能看。
+目標：在家裡電腦更新資料、產生網站，部署到 Cloudflare Pages；用 Cloudflare Access 限定只有自己能看。想看最新資料時手動執行一次即可，不需要排程。
 費用：免費（之後想用自己的網域，一年約 NT$400）。
 
 預估時間：第一次約 1～2 小時，大部分是等資料回補。
@@ -112,21 +112,22 @@ scripts\deploy.bat
 
 Cloudflare 的介面偶爾會改名稱或位置；找不到時，以 Cloudflare 官方文件「Cloudflare Access：self-hosted application」為準。
 
-## 7. 每天自動更新
+## 7. 更新資料（想看最新資料時手動執行）
 
-`scripts\daily.bat` 會依序執行：期貨 → 價格 → 全部個股 → 訊號 → 前向紀錄 → 產生網站 → 部署。
+在桌面建立捷徑：到專案的 `scripts` 資料夾，對 `update.bat` 按右鍵 →「傳送到」→「桌面（建立捷徑）」。
 
-```bash
-schtasks /Create /TN "twtm daily" /TR "\"%CD%\scripts\daily.bat\"" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 15:40
-```
+之後想更新時，**雙擊桌面上的捷徑**即可。視窗會依序顯示：
 
-建議再加一個 21:40 的排程，補抓晚間公布的資料（重複執行不會產生重複紀錄）：
+1. 更新期貨、價格、全部個股、訊號、前向紀錄，並產生網站（約 5～10 分鐘）
+2. 部署到 Cloudflare Pages
 
-```bash
-schtasks /Create /TN "twtm daily night" /TR "\"%CD%\scripts\daily.bat\"" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 21:40
-```
+完成後顯示「Done.」，按任意鍵關閉。手機重新整理網站就會看到新資料。
 
-執行紀錄：`data\daily.log`、`data\deploy.log`。
+- 建議在**收盤後（15:00 以後）**執行；法人期貨部位約 15:00 公布，融資等資料晚上才公布。
+- 電腦關機或沒有執行時，網站照常可以看，顯示最後一次更新的資料（網頁右上角有資料日期）。
+- 隔幾天沒更新也沒關係，下次執行會自動補齊中間的交易日。
+
+> 選用：如果之後想改成自動更新，`scripts\daily.bat` 是給 Windows 工作排程器用的版本（不顯示視窗，輸出寫到 `data\daily.log`）。
 
 ## 常見問題
 
