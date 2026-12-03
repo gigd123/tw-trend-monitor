@@ -103,14 +103,20 @@ def parse_tpex_daily(body: bytes, fetched_at: str) -> list[dict]:
     need = ["代號", "名稱", "收盤", "漲跌", "開盤", "最高", "最低", "成交股數", "成交金額(元)"]
     if missing := [k for k in need if k not in f]:
         raise ParseError(f"櫃買全部個股行情缺欄位 {missing}")
+    up_i, dn_i = f.get("次日漲停價"), f.get("次日跌停價")
     out = []
     for r in t["data"]:
         ch = str(r[f["漲跌"]]).strip()
-        change = None if ch.startswith("X") or ch in ("", "---", "除權", "除息") else num(ch)
+        # 除權息當天漲跌欄是文字（除息、除權、除權息），不給數字
+        change = None if ch.startswith("X") or ch.startswith("除") or set(ch) <= {"-"} else num(ch)
         q = _quote(r[f["代號"]], r[f["名稱"]], r[f["開盤"]], r[f["最高"]], r[f["最低"]],
                    r[f["收盤"]], r[f["成交股數"]], r[f["成交金額(元)"]], change, "TPEx", d,
                    fetched_at)
         if q:
+            # 次日漲跌停價以「隔天的參考價」計算；兩者中間值≈隔天參考價（用來推得隔天除權息）
+            up = num(r[up_i]) if up_i is not None else None
+            dn = num(r[dn_i]) if dn_i is not None else None
+            q["next_ref"] = (up + dn) / 2 if up and dn and up < 9999 and dn > 0.011 else None
             out.append(q)
     return out
 

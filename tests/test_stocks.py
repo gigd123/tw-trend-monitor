@@ -26,19 +26,46 @@ def test_tpex_all_stock_parse_dash_prices():
     assert any(r["close"] is None for r in rows)         # 「----」無成交
 
 
-def test_inferred_ex_rights(conn):
-    db.upsert(conn, "price_daily", [{"symbol": "2330", "trade_date": "2026-11-26", "open": 2100, "high": 2160,
-              "low": 2100, "close": 2150.0, "volume": 1, "turnover": 1.0, "source": "twse", "fetched_at": T}],
+def _px(conn, sym, d, close):
+    db.upsert(conn, "price_daily", [{"symbol": sym, "trade_date": d, "open": close, "high": close,
+              "low": close, "close": close, "volume": 1, "turnover": 1.0, "source": "twse", "fetched_at": T}],
               ("symbol", "trade_date"))
+
+
+def _calendar(conn, days=("2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-30")):
+    for d in days:
+        _px(conn, "TAIEX", d, 100.0)
+
+
+def test_inferred_ex_rights(conn):
+    _calendar(conn)
+    _px(conn, "2330", "2026-11-26", 2150.0)
     q = {"symbol": "2330", "trade_date": "2026-11-27", "close": 2180.0, "change": 35.0, "fetched_at": T}
     # 參考價 = 2180 − 35 = 2145 ≠ 前收 2150 → 除息 5 元
     assert ingest.infer_adjustments(conn, [q]) == 1
-    row = conn.execute("SELECT prev_close, ref_price FROM corporate_action WHERE symbol='2330'").fetchone()
-    assert tuple(row) == (2150.0, 2145.0)
-    # 一般日（參考價 = 前收）不產生
-    q2 = {**q, "change": 30.0}
+    row = conn.execute("SELECT ex_date, prev_close, ref_price FROM corporate_action WHERE symbol='2330'").fetchone()
+    assert tuple(row) == ("2026-11-27", 2150.0, 2145.0)
     conn.execute("DELETE FROM corporate_action")
-    assert ingest.infer_adjustments(conn, [q2]) == 0
+    assert ingest.infer_adjustments(conn, [{**q, "change": 30.0}]) == 0   # 一般日
+
+
+def test_illiquid_stock_gap_in_trading_is_not_ex_rights(conn):
+    _calendar(conn)
+    _px(conn, "9999", "2026-11-24", 10.0)          # 11/25、11/26 沒有成交
+    q = {"symbol": "9999", "trade_date": "2026-11-27", "close": 10.5, "change": 0.2, "fetched_at": T}
+    assert ingest.infer_adjustments(conn, [q]) == 0
+
+
+def test_tpex_next_day_reference_from_limit_prices(conn):
+    _calendar(conn)
+    rows = src.parse_tpex_daily(fixture_bytes("tpex_otc_20261127.json"), T)
+    stock = next(r for r in rows if r["symbol"] == "5347")
+    assert stock["next_ref"] == pytest.approx(stock["close"], rel=0.006)   # 隔天不是除權息日
+    # 模擬隔天除息 3 元：次日漲跌停以參考價 118.5 計算
+    q = {**stock, "next_ref": stock["close"] - 3.0}
+    assert ingest.infer_adjustments(conn, [q]) == 1
+    row = conn.execute("SELECT ex_date, prev_close, ref_price FROM corporate_action").fetchone()
+    assert row[0] == "2026-11-30" and row[1] == stock["close"] and row[2] == stock["close"] - 3.0
 
 
 def make(rows):

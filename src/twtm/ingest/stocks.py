@@ -43,21 +43,44 @@ def _store(conn: sqlite3.Connection, quotes: list[dict], source: str) -> int:
     return n
 
 
+NEXT_REF_TOLERANCE = 0.006   # 次日漲跌停中間值有升降單位誤差，門檻放寬
+
+
+def _adjacent_days(conn: sqlite3.Connection, d: str) -> tuple[str | None, str | None]:
+    prev = conn.execute("SELECT MAX(trade_date) FROM price_daily WHERE symbol='TAIEX' AND trade_date<?",
+                        (d,)).fetchone()[0]
+    nxt = conn.execute("SELECT MIN(trade_date) FROM price_daily WHERE symbol='TAIEX' AND trade_date>?",
+                       (d,)).fetchone()[0]
+    return prev, nxt
+
+
 def infer_adjustments(conn: sqlite3.Connection, quotes: list[dict]) -> int:
-    """參考價 ≠ 前一日收盤 → 推得除權息。需要前一交易日的收盤已在資料庫。"""
+    """推得除權息（source=inferred）：
+
+    1. 參考價（收盤 − 漲跌價差）≠ 前一交易日收盤。只在前一筆資料剛好是上一個交易日時判斷，
+       避免冷門股沒成交的日子造成誤判。
+    2. 上櫃除權息當天漲跌欄是文字；改用前一天的「次日漲跌停價」中間值當隔天參考價。
+    """
+    if not quotes:
+        return 0
+    d = quotes[0]["trade_date"]
+    prev_day, next_day = _adjacent_days(conn, d)
     out = []
     for q in quotes:
-        if q["change"] is None or q["close"] is None:
+        if q["close"] is None:
             continue
-        prev = conn.execute("SELECT close FROM price_daily WHERE symbol=? AND trade_date<? "
-                            "AND close IS NOT NULL ORDER BY trade_date DESC LIMIT 1",
-                            (q["symbol"], q["trade_date"])).fetchone()
-        if not prev or not prev[0]:
-            continue
-        ref = q["close"] - q["change"]
-        if ref > 0 and abs(ref / prev[0] - 1) > ADJ_TOLERANCE:
-            out.append({"symbol": q["symbol"], "ex_date": q["trade_date"], "action": "inferred",
-                        "prev_close": prev[0], "ref_price": round(ref, 4), "value": prev[0] - ref,
+        if q["change"] is not None and prev_day:
+            prev = conn.execute("SELECT close FROM price_daily WHERE symbol=? AND trade_date=?",
+                                (q["symbol"], prev_day)).fetchone()
+            ref = q["close"] - q["change"]
+            if prev and prev[0] and ref > 0 and abs(ref / prev[0] - 1) > ADJ_TOLERANCE:
+                out.append({"symbol": q["symbol"], "ex_date": q["trade_date"], "action": "inferred",
+                            "prev_close": prev[0], "ref_price": round(ref, 4), "value": prev[0] - ref,
+                            "source": "inferred", "fetched_at": q["fetched_at"]})
+        nref = q.get("next_ref")
+        if nref and next_day and abs(nref / q["close"] - 1) > NEXT_REF_TOLERANCE:
+            out.append({"symbol": q["symbol"], "ex_date": next_day, "action": "inferred",
+                        "prev_close": q["close"], "ref_price": round(nref, 4), "value": q["close"] - nref,
                         "source": "inferred", "fetched_at": q["fetched_at"]})
     return db.upsert(conn, "corporate_action", out, ("symbol", "ex_date", "action"))
 
