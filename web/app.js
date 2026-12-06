@@ -18,16 +18,27 @@ async function getJSON(path) {
 }
 
 /* ---------------- 分頁 ---------------- */
-document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => {
+  if (location.hash.startsWith("#index/")) history.replaceState(null, "", location.pathname);
+  showTab(b.dataset.tab);
+}));
 function showTab(name) {
-  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
+  const hl = name === "index" ? "market" : name;
+  document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === hl));
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
   state.charts.forEach((c) => c.resize());
 }
 
 /* ---------------- 圖表 ---------------- */
-function drawChart(el, ch, { volume = false } = {}) {
+function sliceChart(ch, n) {
+  if (!n || ch.t.length <= n) return ch;
+  const out = {};
+  for (const [k, v] of Object.entries(ch)) out[k] = Array.isArray(v) && v.length === ch.t.length ? v.slice(-n) : v;
+  return out;
+}
+function drawChart(el, ch, { volume = false, bars = 0 } = {}) {
   if (!window.LightweightCharts || !ch || !ch.t.length) return;
+  ch = sliceChart(ch, bars);
   const chart = LightweightCharts.createChart(el, {
     autoSize: true,
     layout: { background: { color: "transparent" }, textColor: css("--muted"), fontSize: 11 },
@@ -92,8 +103,8 @@ function renderMarket(m) {
       <ul class="reasons">${env.reasons.map((r) => `<li class="na">${esc(r)}</li>`).join("")}</ul>
       <p class="small muted">全市場 ${b.n ?? "—"} 檔個股・近 5 日漲停 ${b.limit_up_5 ?? "—"} 檔次</p></div>`;
   }
-  $("#indices").innerHTML = m.indices.map((x, i) => `<div class="card">
-      <div class="row"><h3>${esc(x.name)}</h3><span class="small muted">${esc(x.date)}</span></div>
+  $("#indices").innerHTML = m.indices.map((x, i) => `<div class="card clickable" data-sym="${esc(x.symbol)}" title="點擊查看 ${esc(x.name)} 詳細資訊">
+      <div class="row"><h3>${esc(x.name)}</h3><span class="small muted">${esc(x.date)}　<span class="more">詳細 ›</span></span></div>
       <div class="row"><span class="price">${fmt(x.close)}</span>
         <span class="num ${cls(x.chg1)}">${pct(x.chg1, 2)}</span></div>
       <div class="small muted num">5 日 <span class="${cls(x.chg5)}">${pct(x.chg5)}</span>・20 日 <span class="${cls(x.chg20)}">${pct(x.chg20)}</span>・60 日 <span class="${cls(x.chg60)}">${pct(x.chg60)}</span>・距一年高 ${pct(x.dd252)}</div>
@@ -112,6 +123,96 @@ function renderSectors(rows) {
       <td>${pct(r.above_ma20, 0).replace("+", "")}</td><td>${pct(r.above_ma60, 0).replace("+", "")}</td>
       <td class="${cls(r.ret5)}">${pct(r.ret5)}</td><td class="${cls(r.ret20)}">${pct(r.ret20)}</td><td>${r.limit_up_5}</td></tr>`).join("")}</tbody></table></div>`;
 }
+
+$("#indices").addEventListener("click", (e) => {
+  if (e.target.closest(".chip, .reasons")) return;      // 短中長線標籤：展開原因，不跳頁
+  const card = e.target.closest(".card[data-sym]");
+  if (card) location.hash = `#index/${encodeURIComponent(card.dataset.sym)}`;
+});
+
+/* ---------------- 指數詳細頁 ---------------- */
+/* 依 Phase 2 研究結果標示訊號（reports/phase2-round2-summary.md） */
+function sigTag(id) {
+  if (/^M(4|5|6)/.test(id)) return `<span class="up">核心</span>`;
+  if (/^(V|B)/.test(id)) return `<span class="muted">無預警力</span>`;
+  return `<span class="muted">參考</span>`;
+}
+let detailChart = null;
+const RANGES = [["3 個月", 66], ["6 個月", 130], ["1 年", 260]];
+
+function renderIndexDetail(sym) {
+  const x = state.market && state.market.indices.find((i) => i.symbol === sym);
+  showTab("index");
+  window.scrollTo(0, 0);
+  if (!x) { $("#indexdetail").innerHTML = `<p class="warnbox">找不到指數 ${esc(sym)}</p>`; return; }
+  const names = { short: ["短線", "1–10 日"], mid: ["中線", "2–12 週"], long: ["長線", "3–12 月"] };
+  const w = x.weakness || {};
+  const st = w.states || {};
+  const stateRow = (ok, text) => `<li class="${ok ? "no" : "ok"}">${ok ? "成立" : "未成立"}：${esc(text)}</li>`;
+  const hasVol = x.chart_long && x.chart_long.v && x.chart_long.v.some((v) => v);
+  $("#indexdetail").innerHTML = `
+  <div class="card">
+    <div class="row"><h3 style="font-size:20px">${esc(x.name)}</h3><span class="small muted">${esc(x.date)}</span></div>
+    <div class="row"><span class="price" style="font-size:28px">${fmt(x.close)}</span><span class="num ${cls(x.chg1)}" style="font-size:18px">${pct(x.chg1, 2)}</span></div>
+    <div class="small muted num">5 日 <span class="${cls(x.chg5)}">${pct(x.chg5)}</span>・20 日 <span class="${cls(x.chg20)}">${pct(x.chg20)}</span>・60 日 <span class="${cls(x.chg60)}">${pct(x.chg60)}</span>・距一年高 ${pct(x.dd252)}</div>
+    <div class="ranges">${RANGES.map(([l, n], i) => `<button data-n="${n}" class="${i === 1 ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="chart huge" id="dchart"></div>
+    <div class="small muted legend"><span style="color:#c08a1e">━ 10 日線</span>　<span style="color:#8a5cf6">━ 20 日線</span>　<span style="color:#2b8fd6">━ 季線</span>${hasVol ? "　柱狀：成交量" : ""}</div>
+  </div>
+  <div class="three">${Object.entries(names).map(([k, [n, span]]) => `<div class="card">
+      <h4>${n}<span class="chip ${trendCls(x.trend[k].label)}"><b>${esc(x.trend[k].label)}</b> ${esc(x.trend[k].score)}</span></h4>
+      <div class="small muted">${span}</div>
+      <ul class="reasons">${x.trend[k].reasons.map((r) => `<li class="${r.ok === null ? "na" : r.ok ? "ok" : "no"}">${esc(r.text)}</li>`).join("")}</ul>
+    </div>`).join("")}</div>
+  <div class="two" style="margin-top:12px">
+    <div class="card"><h3>價格轉弱程度</h3>
+      ${weakLine(w)}
+      <ul class="states">
+        ${stateRow(st.A, "收盤連續 3 日在 20 日線之下（跌破後站不回）")}
+        ${stateRow(st.B, "5 日線在 20 日線之下")}
+        ${stateRow(st.C, "20 日線下彎（低於 3 日前）")}
+      </ul>
+      <p class="small muted">0 項＝正常、1 項＝初步轉弱、2 項以上＝明顯轉弱、3 項連續 5 日＝趨勢惡化。這是唯一經過 2005 年以來回測驗證的警示指標。</p>
+    </div>
+    <div class="card"><h3>關鍵價位</h3>
+      <div class="table-wrap"><table><thead><tr><th>位置</th><th>價格</th><th>距收盤</th></tr></thead><tbody>
+      ${(x.levels || []).map((l) => `<tr><td>${esc(l.label)}${l.slope ? `<span class="muted small">（${esc(l.slope)}）</span>` : ""}</td><td>${fmt(l.price)}</td><td class="${cls(1 / (1 + l.dist) - 1)}">${pct(1 / (1 + l.dist) - 1)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="small muted">距收盤：負值＝該價位在收盤之下（支撐），正值＝在收盤之上（壓力）。</p>
+    </div>
+  </div>
+  ${x.signals ? `<div class="card" style="margin-top:12px"><h3>近 90 日觸發的訊號</h3>
+    ${x.signals.length ? `<div class="table-wrap"><table><thead><tr><th>日期</th><th>訊號</th><th>研究結果</th><th>強度（ATR）</th></tr></thead><tbody>
+      ${x.signals.map((g, i) => `<tr class="${i >= 12 ? "extra" : ""}" ${i >= 12 ? "hidden" : ""}><td>${esc(g.date)}</td><td style="text-align:left;white-space:normal">${esc(g.label)}</td>
+        <td>${sigTag(g.id)}</td><td>${g.strength == null ? "—" : fmt(g.strength)}</td></tr>`).join("")}
+    </tbody></table></div>
+    ${x.signals.length > 12 ? `<button class="back" id="moresig">顯示全部 ${x.signals.length} 筆 ▾</button>` : ""}` : `<p class="muted">近 90 日沒有訊號</p>`}
+    <p class="small muted">「核心」：跌破 20 日線後站不回、5 日線下穿 20 日線、20 日線下彎，研究中兩個市場、兩段期間都提高後續大回檔機率。「無預警力」：高檔跳空、假突破，研究中和隨機差不多。「參考」：單純跌破短均線、連續收低，訊號較雜。</p></div>` : ""}`;
+  const ms = $("#moresig");
+  if (ms) ms.addEventListener("click", () => { document.querySelectorAll("#indexdetail tr.extra").forEach((r) => (r.hidden = false)); ms.remove(); });
+  const draw = (n) => {
+    if (detailChart) { try { detailChart.chart.remove(); } catch {} state.charts = state.charts.filter((c) => c !== detailChart.chart); }
+    detailChart = drawChart($("#dchart"), x.chart_long || x.chart, { volume: hasVol, bars: n });
+  };
+  draw(130);
+  document.querySelectorAll(".ranges button").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll(".ranges button").forEach((o) => o.classList.toggle("on", o === b));
+    draw(+b.dataset.n);
+  }));
+}
+$("#back").addEventListener("click", () => {
+  history.replaceState(null, "", location.pathname);
+  showTab("market");
+});
+
+/* ---------------- 網址路由：#index/TAIEX 指數詳細頁；#2330 個股 ---------------- */
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith("index/")) renderIndexDetail(h.slice(6));
+  else if (h) openStock(h);
+  else showTab("market");
+}
+window.addEventListener("hashchange", route);
 
 /* ---------------- 搜尋 ---------------- */
 const q = $("#q"), sug = $("#suggest");
@@ -294,6 +395,5 @@ function calcStops(s, drawn) {
     renderMarket(state.market);
   } catch (e) { $("#env").innerHTML = `<p class="warnbox">無法載入市場資料：${esc(e.message)}</p>`; }
   try { state.index = await getJSON("data/stocks/index.json"); } catch {}
-  const code = decodeURIComponent(location.hash.slice(1));
-  if (code) openStock(code);
+  if (location.hash) route();
 })();

@@ -143,10 +143,52 @@ def summary(df: pd.DataFrame) -> dict:
             "dd252": round(float(c.iloc[-1] / df["high"].iloc[-252:].max() - 1), 4)}
 
 
+def key_levels(df: pd.DataFrame) -> list[dict]:
+    """詳細頁的關鍵價位：均線與高低點，含距收盤百分比。"""
+    t = df.iloc[-1]
+    rows = []
+    names = {5: "5 日線", 10: "10 日線", 20: "20 日線（月線）", 60: "60 日線（季線）",
+             120: "120 日線（半年線）", 240: "240 日線（年線）"}
+    for n, label in names.items():
+        v = t[f"ma{n}"]
+        if pd.isna(v):
+            continue
+        back = 5 if n <= 20 else (10 if n == 60 else 20)
+        prev = df[f"ma{n}"].iloc[-1 - back] if len(df) > back else np.nan
+        rows.append({"label": label, "price": round(float(v), 2),
+                     "dist": round(float(t.close / v - 1), 4),
+                     "slope": None if pd.isna(prev) else ("上揚" if v > prev else "下彎")})
+    for n, label in ((20, "20 日"), (60, "60 日"), (252, "一年")):
+        hi, lo = df["high"].iloc[-n:].max(), df["low"].iloc[-n:].min()
+        rows.append({"label": f"{label}最高", "price": round(float(hi), 2), "dist": round(float(t.close / hi - 1), 4)})
+        if n != 252:
+            rows.append({"label": f"{label}最低", "price": round(float(lo), 2), "dist": round(float(t.close / lo - 1), 4)})
+    return rows
+
+
+def recent_signals(conn: sqlite3.Connection, symbol: str, cfg: dict, days: int = 90) -> list[dict]:
+    """signal_event 中目前版本的近期訊號（只有加權、櫃買有計算）。"""
+    from ..signals import breakouts, gaps, ma
+    labels = {v.id: v.label for mod in (gaps, ma, breakouts) for v in mod.variants(cfg)}
+    versions = (cfg["gap"]["version"], cfg["ma"]["version"], cfg["breakout"]["version"])
+    try:
+        rows = conn.execute(
+            "SELECT signal_date, signal_id, strength FROM signal_event WHERE symbol=? "
+            "AND rule_version IN (?, ?, ?) AND signal_date >= date((SELECT MAX(signal_date) "
+            "FROM signal_event WHERE symbol=?), ?) AND signal_id != 'V8_control' "
+            "ORDER BY signal_date DESC, signal_id", (symbol, *versions, symbol, f"-{days} days")).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    return [{"date": r[0], "id": r[1], "label": labels.get(r[1], r[1]),
+             "strength": None if r[2] is None else round(float(r[2]), 2)} for r in rows[:30]]
+
+
 def index_overview(conn: sqlite3.Connection, symbol: str, cfg: dict) -> dict:
     df = frame(conn, symbol, adjust=False)
     return {"symbol": symbol, "name": INDEX_NAMES.get(symbol, symbol), **summary(df),
-            "trend": trend(df), "weakness": weakness(df, cfg), "chart": chart(df, 66)}
+            "trend": trend(df), "weakness": weakness(df, cfg), "chart": chart(df, 66),
+            "chart_long": chart(df, 260), "levels": key_levels(df),
+            "signals": recent_signals(conn, symbol, cfg) if symbol in ("TAIEX", "TPEX") else None}
 
 
 # ---------------- 市場環境（策略第一階段） ----------------

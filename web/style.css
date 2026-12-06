@@ -77,3 +77,17 @@ th:first-child, td:first-child { text-align: left; }
 @media (min-width: 860px) { .two { grid-template-columns: 1fr 1fr; } }
 .foot { max-width: 1100px; margin: 0 auto; padding: 8px 16px 32px; color: var(--muted); font-size: 13px; }
 ol.exit { margin: 6px 0 0 18px; padding: 0; font-size: 14px; }
+
+.card.clickable { cursor: pointer; transition: border-color .15s; }
+.card.clickable:hover { border-color: var(--accent); }
+.more { font-size: 13px; color: var(--accent); white-space: nowrap; }
+.back { border: 0; background: none; color: var(--accent); font-size: 15px; padding: 6px 0 10px; cursor: pointer; }
+.chart.huge { height: min(62vh, 560px); min-height: 340px; }
+.ranges { display: flex; gap: 6px; margin-top: 10px; }
+.ranges button { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 6px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.ranges button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.three { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+@media (min-width: 860px) { .three { grid-template-columns: repeat(3, 1fr); } }
+.three h4 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+.states { list-style: none; padding: 0; margin: 8px 0 0; font-size: 14px; }
+.states li { padding: 3px 0; }
