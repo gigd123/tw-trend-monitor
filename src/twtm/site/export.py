@@ -157,7 +157,7 @@ def inst_summary(conn: sqlite3.Connection, latest: str, n20: int = 20, n60: int 
     rows = conn.execute(
         "SELECT i.symbol, i.trade_date, i.trust_net, i.foreign_net, p.close, p.volume "
         "FROM inst_stock i LEFT JOIN price_daily p ON p.symbol=i.symbol AND p.trade_date=i.trade_date "
-        "WHERE i.trade_date >= ? ORDER BY i.symbol, i.trade_date DESC", (dates[-1],)).fetchall()
+        "WHERE i.trade_date BETWEEN ? AND ? ORDER BY i.symbol, i.trade_date DESC", (dates[-1], latest)).fetchall()
     out: dict[str, dict] = {}
     for r in rows:
         o = out.setdefault(r["symbol"], {"days": 0, "trust_days20": 0, "trust_net20": 0.0, "trust_amt20": 0.0,

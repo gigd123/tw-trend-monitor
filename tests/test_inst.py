@@ -39,6 +39,11 @@ def test_inst_summary_streak_and_amounts():
     assert s["trust_streak"] == 1
     assert s["trust_net20"] == sum(last20)
     assert s["trust_amt20_e"] == round(sum(last20) * 10 / 1e8, 2)
+    # 指定較早的日期時，不能把之後的資料算進去
+    s2 = inst_summary(conn, days[-2])["1101"]
+    assert s2["trust_streak"] == 0 and s2["trust_net20"] == sum(trust[-21:-1])
+    s3 = inst_summary(conn, days[-3])["1101"]
+    assert s3["trust_streak"] == 2
     assert inst_summary(conn, "2027-01-01") == {}   # 最新交易日沒有法人資料 → 不顯示
 
 
