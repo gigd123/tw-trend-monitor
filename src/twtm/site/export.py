@@ -93,7 +93,15 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
             log.warning("個股 %s 分析失敗：%s", sym, e)
             continue
         shards.setdefault(sym[:2], {})[sym] = a
-    market["strong"] = strong_stocks([a for recs in shards.values() for a in recs.values()])
+    all_a = [a for recs in shards.values() for a in recs.values()]
+    assign_size(all_a)
+    inst = inst_summary(conn, max(frames[s].index[-1] for s in frames).strftime("%Y-%m-%d")) if frames else {}
+    for a in all_a:
+        a["inst"] = inst.get(a["symbol"])
+        if a["inst"] and a.get("capital_e"):
+            a["inst"]["trust_pct_cap20"] = round(a["inst"]["trust_net20"] / (a["capital_e"] * 1e7), 5)
+    market["strong"] = strong_stocks(all_a)
+    market["trust"] = trust_favorites(all_a)
     _dump(out / "data" / "market.json", market)
     _dump(out / "data" / "longterm.json", longterm(conn))
     for key, recs in shards.items():
@@ -119,6 +127,85 @@ def _pct_rank(vals: list[float | None]) -> list[float]:
         return [0.0] * len(vals)
     import bisect
     return [0.0 if v is None else bisect.bisect_left(xs, v) / max(len(xs) - 1, 1) for v in vals]
+
+
+SIZE_RANKS = ((50, "大型"), (150, "中型"))   # 市值排名：前 50 大型、51～150 中型、其餘小型
+
+
+def _common(a: dict) -> bool:
+    return a["symbol"][:4].isdigit() and not a["symbol"].startswith("00") and len(a["symbol"]) == 4
+
+
+def assign_size(analyses: list[dict]) -> None:
+    """市值（股本 ÷ 面額 10 元 × 收盤）排名分大中小型；只排普通股。"""
+    caps = [(a["capital_e"] / 10 * a["close"], a) for a in analyses
+            if _common(a) and a.get("capital_e") and a.get("close")]
+    caps.sort(key=lambda x: -x[0])
+    for i, (cap, a) in enumerate(caps, 1):
+        a["mcap_e"], a["mcap_rank"] = round(cap, 1), i
+        a["size"] = next((lab for n, lab in SIZE_RANKS if i <= n), "小型")
+
+
+def inst_summary(conn: sqlite3.Connection, latest: str, n20: int = 20, n60: int = 60) -> dict:
+    """個股近 20／60 個交易日投信、外資買賣超（張數、金額以當日收盤估算）。"""
+    dates = [r[0] for r in conn.execute(
+        "SELECT DISTINCT trade_date FROM inst_stock WHERE trade_date <= ? ORDER BY trade_date DESC LIMIT ?",
+        (latest, n60))]
+    if not dates or dates[0] != latest:
+        return {}
+    d20 = set(dates[:n20])
+    rows = conn.execute(
+        "SELECT i.symbol, i.trade_date, i.trust_net, i.foreign_net, p.close, p.volume "
+        "FROM inst_stock i LEFT JOIN price_daily p ON p.symbol=i.symbol AND p.trade_date=i.trade_date "
+        "WHERE i.trade_date >= ? ORDER BY i.symbol, i.trade_date DESC", (dates[-1],)).fetchall()
+    out: dict[str, dict] = {}
+    for r in rows:
+        o = out.setdefault(r["symbol"], {"days": 0, "trust_days20": 0, "trust_net20": 0.0, "trust_amt20": 0.0,
+                                         "trust_amt60": 0.0, "foreign_amt20": 0.0, "vol20": 0.0,
+                                         "trust_streak": 0, "_streak_open": True})
+        t, f, c = r["trust_net"] or 0, r["foreign_net"] or 0, r["close"] or 0
+        o["days"] += 1
+        o["trust_amt60"] += t * c
+        if r["trade_date"] in d20:
+            o["trust_days20"] += t > 0
+            o["trust_net20"] += t
+            o["trust_amt20"] += t * c
+            o["foreign_amt20"] += f * c
+            o["vol20"] += r["volume"] or 0
+        # 連續買超天數：從最新一天往回數，中間缺資料（當天沒有買賣）就中斷
+        if o["_streak_open"]:
+            expect = dates[o["trust_streak"]] if o["trust_streak"] < len(dates) else None
+            if r["trade_date"] == expect and t > 0:
+                o["trust_streak"] += 1
+            else:
+                o["_streak_open"] = False
+    res = {}
+    for sym, o in out.items():
+        res[sym] = {"trust_days20": o["trust_days20"], "trust_streak": o["trust_streak"],
+                    "trust_net20": o["trust_net20"],
+                    "trust_amt20_e": round(o["trust_amt20"] / 1e8, 2), "trust_amt60_e": round(o["trust_amt60"] / 1e8, 2),
+                    "foreign_amt20_e": round(o["foreign_amt20"] / 1e8, 2),
+                    "trust_vol_share20": round(o["trust_net20"] / o["vol20"], 4) if o["vol20"] else None,
+                    "n_days": min(len(dates), n60)}
+    return res
+
+
+TRUST_MIN_DAYS = 10    # 近 20 日至少 10 天買超才算「常買」
+
+
+def trust_favorites(analyses: list[dict], n: int = 20) -> dict:
+    """投信近 20 個交易日常買的個股：買超天數多、且累計為買超。"""
+    pool = [a for a in analyses if _common(a) and a.get("inst")
+            and a["inst"]["trust_days20"] >= TRUST_MIN_DAYS and a["inst"]["trust_amt20_e"] > 0]
+    pool.sort(key=lambda a: (-a["inst"]["trust_days20"], -a["inst"]["trust_amt20_e"]))
+    n_days = max((a["inst"]["n_days"] for a in analyses if a.get("inst")), default=0)
+    items = [{"symbol": a["symbol"], "name": a["name"], "industry": a["industry"],
+              "sector_tier": (a.get("sector") or {}).get("tier"), "size": a.get("size"),
+              "mcap_e": a.get("mcap_e"), "close": a["close"], "chg20": a["chg20"], "chg60": a["chg60"],
+              "trend": {k: a["trend"][k]["label"] for k in ("short", "mid", "long")}, **a["inst"]}
+             for a in pool[:n]]
+    return {"criteria": f"近 20 個交易日投信買超 ≥ {TRUST_MIN_DAYS} 天，且 20 日累計為買超；依買超天數、再依金額排序",
+            "count": len(pool), "n_days": n_days, "items": items}
 
 
 def strong_stocks(analyses: list[dict], n: int = 10) -> dict:
@@ -156,7 +243,8 @@ def strong_stocks(analyses: list[dict], n: int = 10) -> dict:
             "close": a["close"], "chg1": a["chg1"], "chg5": a["chg5"], "chg20": a["chg20"], "chg60": a["chg60"],
             "dd252": a["dd252"], "turnover20_e": a["turnover20_e"], "weakness": a["weakness"]["label"],
             "trend": {k: a["trend"][k]["label"] for k in ("short", "mid", "long")},
-            "patterns": [p["name"] for p in a.get("patterns", [])], "score": score, "strict": strict})
+            "patterns": [p["name"] for p in a.get("patterns", [])], "score": score, "strict": strict,
+            "size": a.get("size"), "mcap_e": a.get("mcap_e"), "inst": a.get("inst")})
     return {"criteria": ["短線、中線、長線都偏多", "所屬產業為主流候選（產業強弱前 1/4）",
                          f"20 日平均成交金額 ≥ {MIN_TURNOVER_E} 億", "不含 ETF"],
             "near_criteria": "接近條件：短線、中線偏多，長線偏多或震盪，產業不是弱勢",

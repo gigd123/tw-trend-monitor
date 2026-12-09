@@ -114,11 +114,34 @@ function renderMarket(m) {
       <div class="small muted legend"><span style="color:#c08a1e">━ 10 日</span>　<span style="color:#8a5cf6">━ 20 日</span>　<span style="color:#2b8fd6">━ 季線</span></div></div>`).join("");
   m.indices.forEach((x, i) => drawChart($(`#ichart${i}`), x.chart));
   renderSectors(m.sectors);
-  renderStrong(m.strong);
+  renderStrong(m.strong, m.trust);
 }
 
 /* ---------------- 強勢股 ---------------- */
-function renderStrong(st) {
+const amt = (e) => (e == null ? "—" : `${e > 0 ? "+" : ""}${fmt(e, 2)} 億`);
+const sizeTag = (x) => (x.size ? `<span class="tag ${x.size === "小型" ? "near" : ""}">${esc(x.size)}</span>` : "—");
+const trustCell = (it) => (it ? `${it.trust_days20} 天・<span class="${cls(it.trust_amt20_e)}">${amt(it.trust_amt20_e)}</span>` : "—");
+
+function renderTrust(tr) {
+  if (!tr || !tr.n_days) return `<div class="card" style="margin-top:12px"><h3>投信近 20 日常買</h3><p class="warnbox">尚無個股法人資料。執行 <code>twtm stocks inst</code>（每日更新已包含）後重新產生網站。</p></div>`;
+  const tl = (t) => ["short", "mid", "long"].map((k) => `<span class="chip ${trendCls(t[k])}" style="padding:1px 7px">${esc(t[k])}</span>`).join(" ");
+  return `<div class="card" style="margin-top:12px"><h3>投信近 20 日常買</h3>
+    <p class="small muted">${esc(tr.criteria)}。符合 ${tr.count} 檔，列前 ${tr.items.length} 檔。${tr.n_days < 20 ? `（目前只有 ${tr.n_days} 個交易日的資料）` : ""}</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>個股</th><th>規模</th><th>產業</th><th>買超天數</th><th>連買</th><th>20 日買超</th><th>占股本</th><th>20 日漲跌</th><th>短／中／長</th></tr></thead>
+      <tbody>${tr.items.map((x) => `<tr class="link" data-code="${esc(x.symbol)}">
+        <td><b>${esc(x.symbol)}</b> ${esc(x.name)}</td><td>${sizeTag(x)}</td>
+        <td>${esc(x.industry || "—")}${x.sector_tier === "主流候選" ? ` <span class="tag">主流</span>` : ""}</td>
+        <td>${x.trust_days20} / 20</td><td>${x.trust_streak || "—"}</td>
+        <td class="${cls(x.trust_amt20_e)}">${amt(x.trust_amt20_e)}</td>
+        <td>${x.trust_pct_cap20 != null ? pct(x.trust_pct_cap20, 2).replace("+", "") : "—"}</td>
+        <td class="${cls(x.chg20)}">${pct(x.chg20)}</td><td>${tl(x.trend)}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">目前沒有符合條件的個股</td></tr>`}</tbody>
+    </table></div>
+    <p class="small muted">金額以每日買超股數 × 當日收盤估算。占股本＝20 日買超股數 ÷ 發行股數（以面額 10 元估算），中小型股投信持續買進時這個比例會比較明顯。投信也會因季底作帳、基金申購贖回而進出，常買不代表會漲。</p>
+  </div>`;
+}
+
+function renderStrong(st, trust) {
   if (!st) { $("#strong").innerHTML = `<p class="muted">尚無資料</p>`; return; }
   const tl = (t) => ["short", "mid", "long"].map((k) => `<span class="chip ${trendCls(t[k])}" style="padding:1px 7px">${esc(t[k])}</span>`).join(" ");
   $("#strong").innerHTML = `
@@ -126,16 +149,17 @@ function renderStrong(st) {
     <p style="margin:0">條件：${st.criteria.map(esc).join("、")}。</p>
     <p class="small muted">${esc(st.ranking)}。符合全部條件 ${st.strict_count} 檔${st.strict_count < 10 ? `；不足 10 檔，以${esc(st.near_criteria)}補足並標示「接近」` : ""}。</p>
     <div class="table-wrap"><table>
-      <thead><tr><th>個股</th><th>產業（排名）</th><th>收盤</th><th>20 日</th><th>60 日</th><th>距一年高</th><th>短／中／長</th><th>轉弱</th><th>型態</th></tr></thead>
+      <thead><tr><th>個股</th><th>規模</th><th>產業（排名）</th><th>收盤</th><th>20 日</th><th>60 日</th><th>距一年高</th><th>短／中／長</th><th>投信 20 日</th><th>轉弱</th><th>型態</th></tr></thead>
       <tbody>${st.items.map((x) => `<tr class="link" data-code="${esc(x.symbol)}">
         <td><b>${esc(x.symbol)}</b> ${esc(x.name)} ${x.strict ? "" : `<span class="tag near">接近</span>`}</td>
+        <td>${sizeTag(x)}</td>
         <td>${esc(x.industry)}（${x.sector_rank}）</td>
         <td>${fmt(x.close)}</td><td class="${cls(x.chg20)}">${pct(x.chg20)}</td><td class="${cls(x.chg60)}">${pct(x.chg60)}</td>
-        <td>${pct(x.dd252)}</td><td>${tl(x.trend)}</td><td>${esc(x.weakness)}</td>
-        <td style="text-align:left">${x.patterns.length ? x.patterns.map((p) => `<span class="tag">${esc(p)}</span>`).join(" ") : "—"}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">目前沒有符合條件的個股</td></tr>`}</tbody>
+        <td>${pct(x.dd252)}</td><td>${tl(x.trend)}</td><td>${trustCell(x.inst)}</td><td>${esc(x.weakness)}</td>
+        <td style="text-align:left">${x.patterns.length ? x.patterns.map((p) => `<span class="tag">${esc(p)}</span>`).join(" ") : "—"}</td></tr>`).join("") || `<tr><td colspan="11" class="muted">目前沒有符合條件的個股</td></tr>`}</tbody>
     </table></div>
-    <p class="small muted">點選個股查看完整分析與停損試算。強勢股是「目前趨勢最強」的清單，不代表適合追高；進場前請看個股頁的進場型態與停損距離。</p>
-  </div>`;
+    <p class="small muted">規模依市值排名：前 50 名大型、51～150 名中型、其餘小型。投信 20 日＝近 20 個交易日投信買超天數・累計買超金額。點選個股查看完整分析與停損試算。強勢股是「目前趨勢最強」的清單，不代表適合追高；進場前請看個股頁的進場型態與停損距離。</p>
+  </div>${renderTrust(trust)}`;
 }
 $("#strong").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-code]"); if (tr) openStock(tr.dataset.code); });
 
@@ -364,7 +388,9 @@ async function openStock(code) {
 /* ---------------- 個股 ---------------- */
 function renderStock(s) {
   state.charts = state.charts.filter((c) => { try { return c.options() && true; } catch { return false; } });
-  const sizeTxt = s.capital_e != null ? `股本 ${fmt(s.capital_e, 1)} 億（${s.size}）` : "股本 —";
+  const sizeTxt = s.mcap_e != null ? `市值約 ${fmt(s.mcap_e, 0)} 億（第 ${s.mcap_rank} 名・${s.size}）` : s.capital_e != null ? `股本 ${fmt(s.capital_e, 1)} 億` : "市值 —";
+  const it = s.inst;
+  const instTxt = it ? `<div class="small muted">近 20 日法人：投信買超 ${it.trust_days20} 天${it.trust_streak ? `（連買 ${it.trust_streak} 天）` : ""}、累計 <span class="${cls(it.trust_amt20_e)}">${amt(it.trust_amt20_e)}</span>${it.trust_pct_cap20 != null ? `（占股本 ${pct(it.trust_pct_cap20, 2).replace("+", "")}）` : ""}・外資累計 <span class="${cls(it.foreign_amt20_e)}">${amt(it.foreign_amt20_e)}</span></div>` : "";
   $("#stock").innerHTML = `
   <div class="card">
     <div class="row"><h3>${esc(s.symbol)} ${esc(s.name)}</h3>
@@ -372,6 +398,7 @@ function renderStock(s) {
     <div class="row"><span class="price">${fmt(s.close)}</span><span class="num ${cls(s.chg1)}">${pct(s.chg1, 2)}</span></div>
     <div class="small muted num">5 日 <span class="${cls(s.chg5)}">${pct(s.chg5)}</span>・20 日 <span class="${cls(s.chg20)}">${pct(s.chg20)}</span>・60 日 <span class="${cls(s.chg60)}">${pct(s.chg60)}</span>・距一年高 ${pct(s.dd252)}</div>
     <div class="small muted">${sizeTxt}・20 日均成交 ${s.turnover20_e != null ? fmt(s.turnover20_e, 2) + " 億" : "—"}・ATR ${fmt(s.atr)}</div>
+    ${instTxt}
     ${trendBlock(s.trend, "stk")}${weakLine(s.weakness)}
     <div class="chart big" id="schart"></div>
     <div class="small muted legend"><span style="color:#c08a1e">━ 10 日線</span>　<span style="color:#8a5cf6">━ 20 日線</span>　<span style="color:#2b8fd6">━ 季線</span></div>

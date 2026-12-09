@@ -170,3 +170,55 @@ def update(conn: sqlite3.Connection, fetcher: Fetcher, days: int = 10,
     if last:
         start = min(start, date.fromisoformat(last) - timedelta(days=3))
     return backfill(conn, fetcher, start, today, force=True, today=today)
+
+
+# ---------------- 三大法人買賣超（個股）----------------
+
+INST_DAYS = 60   # 第一次更新時回補的交易日數
+
+
+def _inst_day(conn, fetcher, d: date, market: str, force: bool, today: date, result: Result):
+    source = "twse" if market == "TWSE" else "tpex"
+    key = d.isoformat()
+    if not force and db.chunk_done(conn, source, "stock_inst", "*", key, key):
+        result.chunks_skipped += 1
+        return
+    body = (src.fetch_twse_inst if market == "TWSE" else src.fetch_tpex_inst)(fetcher, d)
+    rows = (src.parse_twse_inst if market == "TWSE" else src.parse_tpex_inst)(body, utc_now_iso())
+    if rows and rows[0]["trade_date"] != key:   # 來源給了別天（當天未公布）
+        rows = []
+    result.rows_written += db.upsert(conn, "inst_stock", rows, ("symbol", "trade_date")) if rows else 0
+    result.chunks_fetched += 1
+    if d < today - timedelta(days=SETTLE_DAYS):
+        db.log_chunk(conn, source, "stock_inst", "*", key, key, len(rows), "ok" if rows else "empty")
+    conn.commit()
+    log.info("%s 三大法人 %s：%d 檔", market, key, len(rows))
+
+
+def inst_backfill(conn: sqlite3.Connection, fetcher: Fetcher, start: date, end: date | None = None,
+                  *, markets=("TWSE", "TPEx"), force: bool = False, today: date | None = None) -> Result:
+    """由近到遠回補個股三大法人買賣超；可中斷續跑。"""
+    today = today or today_taipei()
+    result = Result()
+    errors = []
+    days = trading_days(conn, start, min(end or today, today))  # 由近到遠
+    for market in markets:
+        try:
+            for d in days:
+                _inst_day(conn, fetcher, d, market, force or d >= today - timedelta(days=SETTLE_DAYS),
+                          today, result)
+        except Exception as e:  # noqa: BLE001
+            conn.commit()
+            errors.append(f"{market}：{type(e).__name__}: {e}")
+            log.error("%s", errors[-1])
+    if errors:
+        result.stopped_reason = "；".join(errors) + "（重跑會從中斷處繼續）"
+    return result
+
+
+def inst_update(conn: sqlite3.Connection, fetcher: Fetcher, today: date | None = None) -> Result:
+    """補到最新；第一次（或很久沒更新）時回補最近 INST_DAYS 個交易日。"""
+    today = today or today_taipei()
+    days = trading_days(conn, today - timedelta(days=INST_DAYS * 2), today)
+    start = days[INST_DAYS - 1] if len(days) >= INST_DAYS else today - timedelta(days=INST_DAYS * 2)
+    return inst_backfill(conn, fetcher, start, today, today=today)

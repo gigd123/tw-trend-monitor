@@ -22,7 +22,7 @@ DEFAULT_DB = Path(os.environ.get("TWTM_DB", "data/twtm.db"))
 # 數字越大越優先。低優先來源不能覆蓋高優先來源的資料。
 SOURCE_PRIORITY = {"taifex": 2, "twse": 2, "tpex": 2, "ndc": 2, "ndc_csv": 2, "yahoo": 1, "finmind": 1, "inferred": 0}
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -180,6 +180,20 @@ CREATE TABLE IF NOT EXISTS macro_monthly (
     fetched_at TEXT NOT NULL,
     PRIMARY KEY (series, month)
 );
+
+-- ===== v7：個股三大法人買賣超（股數）=====
+CREATE TABLE IF NOT EXISTS inst_stock (
+    symbol      TEXT NOT NULL,
+    trade_date  TEXT NOT NULL,
+    foreign_net REAL,             -- 外資及陸資（含外資自營商）
+    trust_net   REAL,             -- 投信
+    dealer_net  REAL,             -- 自營商（自行買賣＋避險）
+    total_net   REAL,
+    source      TEXT NOT NULL,    -- twse | tpex
+    fetched_at  TEXT NOT NULL,
+    PRIMARY KEY (symbol, trade_date)
+);
+CREATE INDEX IF NOT EXISTS inst_stock_date ON inst_stock(trade_date);
 """
 
 

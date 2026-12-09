@@ -241,6 +241,16 @@ def cmd_stocks_update(args, conn) -> int:
     return 1 if res.stopped_reason else 0
 
 
+def cmd_stocks_inst(args, conn) -> int:
+    from .ingest import stocks
+    if args.start:
+        res = stocks.inst_backfill(conn, Fetcher(), args.start, args.end, force=args.force)
+    else:
+        res = stocks.inst_update(conn, Fetcher())
+    print(res)
+    return 1 if res.stopped_reason else 0
+
+
 def cmd_site_build(args, conn) -> int:
     from pathlib import Path
     from .signals import load_config
@@ -299,7 +309,7 @@ def cmd_forward_show(args, conn) -> int:
 
 
 def cmd_daily(args, conn) -> int:
-    """每日流程：期貨 → 價格 → 訊號 → 前向紀錄。單一步驟失敗不中止其他步驟。"""
+    """每日流程：期貨 → 價格 → 訊號 → 個股 → 個股法人 → 前向紀錄 → 網站。單一步驟失敗不中止其他步驟。"""
     from .ingest import prices as ingest_prices
     from .risk.forward import record
     failures = []
@@ -308,6 +318,7 @@ def cmd_daily(args, conn) -> int:
         ("價格", lambda: print(ingest_prices.update(conn, Fetcher()))),
         ("訊號", lambda: cmd_signals_compute(argparse.Namespace(symbol=None, config=None), conn)),
         ("全部個股", lambda: cmd_stocks_update(argparse.Namespace(days=10), conn)),
+        ("個股法人", lambda: cmd_stocks_inst(argparse.Namespace(start=None, end=None, force=False), conn)),
         ("前向紀錄", lambda: print("\n".join(record(conn)) or "沒有新的交易日需要記錄")),
         ("網站", lambda: cmd_site_build(argparse.Namespace(out="site", config=None, verbose=False), conn)),
         ("轉弱程度", lambda: cmd_risk_show(argparse.Namespace(symbol=None, days=3, config=None), conn)),
@@ -415,6 +426,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sk.add_parser("update", help="更新最近幾天的全部個股")
     p.add_argument("--days", type=int, default=10)
     p.set_defaults(func=cmd_stocks_update)
+    p = sk.add_parser("inst", help="個股三大法人買賣超（不給 --start 時補到最新，第一次回補約 60 個交易日）")
+    p.add_argument("--start", type=_date)
+    p.add_argument("--end", type=_date)
+    p.add_argument("--force", action="store_true")
+    p.set_defaults(func=cmd_stocks_inst)
 
     st = sub.add_parser("site", help="靜態網站").add_subparsers(dest="cmd", required=True)
     p = st.add_parser("build", help="產生網站（web/ 前端 ＋ data/ JSON）")

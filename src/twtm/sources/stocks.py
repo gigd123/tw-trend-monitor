@@ -21,6 +21,8 @@ from .twse import num, roc_to_iso
 TWSE_URL = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX"
 TPEX_URL = "https://www.tpex.org.tw/www/zh-tw/afterTrading/otc"
 TWSE_INFO_URL = "https://openapi.twse.com.tw/v1/opendata/t187ap03_L"
+TWSE_INST_URL = "https://www.twse.com.tw/rwd/zh/fund/T86"
+TPEX_INST_URL = "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade"
 TPEX_INFO_URL = "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O"
 
 # 4 碼股票、4 碼＋字母（特別股）、00 開頭 ETF（00679B、006208）；排除權證等其他 6 碼
@@ -153,3 +155,79 @@ def fetch_tpex_daily(fetcher: Fetcher, d: date) -> bytes:
 def fetch_company_info(fetcher: Fetcher, market: str) -> bytes:
     src, url = ("twse", TWSE_INFO_URL) if market == "TWSE" else ("tpex", TPEX_INFO_URL)
     return fetcher.request(src, "GET", url).content
+
+
+# ---------------- 三大法人買賣超（個股）----------------
+
+def fetch_twse_inst(fetcher: Fetcher, d: date) -> bytes:
+    return fetcher.request("twse", "GET", TWSE_INST_URL, params={
+        "date": d.strftime("%Y%m%d"), "selectType": "ALLBUT0999", "response": "json"}).content
+
+
+def fetch_tpex_inst(fetcher: Fetcher, d: date) -> bytes:
+    return fetcher.request("tpex", "GET", TPEX_INST_URL, params={
+        "type": "Daily", "sect": "EW", "date": d.strftime("%Y/%m/%d"), "response": "json"}).content
+
+
+def _inst_row(code, foreign, trust, dealer, total, d, source, fetched_at):
+    code = str(code).strip()
+    if not CODE_RE.match(code):
+        return None
+    return {"symbol": code, "trade_date": d, "foreign_net": foreign, "trust_net": trust,
+            "dealer_net": dealer, "total_net": total, "source": source, "fetched_at": fetched_at}
+
+
+def parse_twse_inst(body: bytes, fetched_at: str) -> list[dict]:
+    """T86：欄位依名稱對應（外資＝不含外資自營商＋外資自營商）。"""
+    try:
+        j = json.loads(body)
+    except json.JSONDecodeError as e:
+        raise ParseError("證交所三大法人回應不是 JSON") from e
+    if j.get("stat") != "OK" or not j.get("data"):
+        return []
+    f = {k.strip(): i for i, k in enumerate(j["fields"])}
+    need = ["證券代號", "外陸資買賣超股數(不含外資自營商)", "投信買賣超股數", "自營商買賣超股數", "三大法人買賣超股數"]
+    if missing := [k for k in need if k not in f]:
+        raise ParseError(f"證交所三大法人缺欄位 {missing}")
+    fd = f.get("外資自營商買賣超股數")
+    ds = j.get("date") or ""
+    d = f"{ds[:4]}-{ds[4:6]}-{ds[6:8]}"
+    out = []
+    for r in j["data"]:
+        foreign = (num(r[f["外陸資買賣超股數(不含外資自營商)"]]) or 0) + ((num(r[fd]) or 0) if fd is not None else 0)
+        row = _inst_row(r[f["證券代號"]], foreign, num(r[f["投信買賣超股數"]]), num(r[f["自營商買賣超股數"]]),
+                        num(r[f["三大法人買賣超股數"]]), d, "twse", fetched_at)
+        if row:
+            out.append(row)
+    return out
+
+
+def parse_tpex_inst(body: bytes, fetched_at: str) -> list[dict]:
+    """櫃買三大法人明細：欄名重複，依固定分組位置讀取並以合計欄驗證。
+
+    分組：外資(不含自營) 2-4、外資自營 5-7、外資合計 8-10、投信 11-13、
+    自營(自行) 14-16、自營(避險) 17-19、自營合計 20-22、三大法人合計 23。
+    """
+    try:
+        j = json.loads(body)
+    except json.JSONDecodeError as e:
+        raise ParseError("櫃買三大法人回應不是 JSON") from e
+    tables = j.get("tables") or []
+    if not tables or not tables[0].get("data"):
+        return []
+    t = tables[0]
+    if len(t["fields"]) != 24 or t["fields"][0].strip() != "代號":
+        raise ParseError(f"櫃買三大法人欄位格式改變（{len(t['fields'])} 欄）")
+    d = roc_to_iso(t["date"])
+    out, bad = [], 0
+    for r in t["data"]:
+        foreign, trust, dealer, total = num(r[10]), num(r[13]), num(r[22]), num(r[23])
+        if None not in (foreign, trust, dealer, total) and abs(foreign + trust + dealer - total) > 1:
+            bad += 1
+            continue
+        row = _inst_row(r[0], foreign, trust, dealer, total, d, "tpex", fetched_at)
+        if row:
+            out.append(row)
+    if bad > max(5, len(t["data"]) // 20):
+        raise ParseError(f"櫃買三大法人合計不符 {bad} 筆，欄位位置可能改變")
+    return out

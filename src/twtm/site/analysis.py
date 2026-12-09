@@ -376,7 +376,7 @@ def stock_analysis(conn, symbol: str, info: dict, df: pd.DataFrame, m: dict, sec
     t = df.iloc[-1]
     cap = info.get("capital")
     cap_e = cap / 1e8 if cap else None
-    size = None if cap_e is None else ("小型" if cap_e < 20 else ("中型" if cap_e < 100 else "大型"))
+    size = None   # 由 export.assign_size 依市值排名填入
     turnover_e = m["turnover20"] / 1e8 if m["turnover20"] else None
     pats = find_patterns(df)
     w = weakness(df, cfg) if len(df) > 30 else {"level": None, "label": "—", "days": 0, "states": {}}
