@@ -241,6 +241,19 @@ def cmd_stocks_update(args, conn) -> int:
     return 1 if res.stopped_reason else 0
 
 
+def cmd_backtest_swing(args, conn) -> int:
+    from pathlib import Path
+    from .backtest.swing import run
+    from .signals import load_config
+    text = run(conn, load_config(args.config))
+    out = Path(args.out_dir) / "swing-v1" / "summary.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print(text)
+    print(f"已寫入 {out}")
+    return 0
+
+
 def cmd_stocks_inst(args, conn) -> int:
     from .ingest import stocks
     if args.start:
@@ -415,6 +428,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--sims", type=int)
     p.add_argument("--out-dir", default="reports")
     p.set_defaults(func=cmd_hedge)
+    p = bt.add_parser("swing", help="強勢股短線進出＋持股比例 swing-v1 → reports/swing-v1/summary.md")
+    p.add_argument("--config")
+    p.add_argument("--out-dir", default="reports")
+    p.set_defaults(func=cmd_backtest_swing)
 
     sk = sub.add_parser("stocks", help="全市場個股").add_subparsers(dest="cmd", required=True)
     p = sk.add_parser("backfill", help="回補全部個股日行情（由近到遠，可中斷續跑）")
