@@ -20,9 +20,9 @@ from . import utc_now_iso
 DEFAULT_DB = Path(os.environ.get("TWTM_DB", "data/twtm.db"))
 
 # 數字越大越優先。低優先來源不能覆蓋高優先來源的資料。
-SOURCE_PRIORITY = {"taifex": 2, "twse": 2, "tpex": 2, "yahoo": 1, "finmind": 1, "inferred": 0}
+SOURCE_PRIORITY = {"taifex": 2, "twse": 2, "tpex": 2, "ndc": 2, "ndc_csv": 2, "yahoo": 1, "finmind": 1, "inferred": 0}
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -169,6 +169,16 @@ CREATE TABLE IF NOT EXISTS stock_info (
     industry      TEXT,
     capital       REAL,              -- 實收資本額（元）；ETF 等為 NULL
     updated_at    TEXT NOT NULL
+);
+
+-- ===== v6：月資料（景氣燈號等）=====
+CREATE TABLE IF NOT EXISTS macro_monthly (
+    series     TEXT NOT NULL,     -- ndc_signal_score | ndc_leading_index | ndc_leading_notrend
+    month      TEXT NOT NULL,     -- YYYY-MM
+    value      REAL NOT NULL,
+    source     TEXT NOT NULL,     -- ndc | ndc_csv
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (series, month)
 );
 """
 

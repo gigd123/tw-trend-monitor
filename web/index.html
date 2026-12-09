@@ -16,7 +16,9 @@
 <nav class="tabs" role="tablist">
   <button class="tab active" data-tab="market" role="tab">市場總覽</button>
   <button class="tab" data-tab="stock" role="tab">個股查詢</button>
+  <button class="tab" data-tab="strong" role="tab">強勢股</button>
   <button class="tab" data-tab="sectors" role="tab">產業強弱</button>
+  <button class="tab" data-tab="longterm" role="tab">長線參考</button>
 </nav>
 
 <main>
@@ -38,6 +40,17 @@
   <section id="tab-index" class="panel">
     <button class="back" id="back">‹ 返回市場總覽</button>
     <div id="indexdetail"></div>
+  </section>
+
+  <section id="tab-strong" class="panel">
+    <h2 class="section-title">短中長線都強勢的個股</h2>
+    <div id="strong"></div>
+  </section>
+
+  <section id="tab-longterm" class="panel">
+    <h2 class="section-title">另類長線參考</h2>
+    <p class="muted small">波浪理論與景氣燈號都沒有經過本系統回測驗證，作為長線背景參考；實際操作仍以價格轉弱程度為主。</p>
+    <div id="longterm"><p class="muted">載入中…</p></div>
   </section>
 
   <section id="tab-sectors" class="panel">

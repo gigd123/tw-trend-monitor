@@ -23,6 +23,7 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
   showTab(b.dataset.tab);
 }));
 function showTab(name) {
+  if (name === "longterm") loadLongterm();
   const hl = name === "index" ? "market" : name;
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === hl));
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
@@ -113,6 +114,109 @@ function renderMarket(m) {
       <div class="small muted legend"><span style="color:#c08a1e">━ 10 日</span>　<span style="color:#8a5cf6">━ 20 日</span>　<span style="color:#2b8fd6">━ 季線</span></div></div>`).join("");
   m.indices.forEach((x, i) => drawChart($(`#ichart${i}`), x.chart));
   renderSectors(m.sectors);
+  renderStrong(m.strong);
+}
+
+/* ---------------- 強勢股 ---------------- */
+function renderStrong(st) {
+  if (!st) { $("#strong").innerHTML = `<p class="muted">尚無資料</p>`; return; }
+  const tl = (t) => ["short", "mid", "long"].map((k) => `<span class="chip ${trendCls(t[k])}" style="padding:1px 7px">${esc(t[k])}</span>`).join(" ");
+  $("#strong").innerHTML = `
+  <div class="card">
+    <p style="margin:0">條件：${st.criteria.map(esc).join("、")}。</p>
+    <p class="small muted">${esc(st.ranking)}。符合全部條件 ${st.strict_count} 檔${st.strict_count < 10 ? `；不足 10 檔，以${esc(st.near_criteria)}補足並標示「接近」` : ""}。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>個股</th><th>產業（排名）</th><th>收盤</th><th>20 日</th><th>60 日</th><th>距一年高</th><th>短／中／長</th><th>轉弱</th><th>型態</th></tr></thead>
+      <tbody>${st.items.map((x) => `<tr class="link" data-code="${esc(x.symbol)}">
+        <td><b>${esc(x.symbol)}</b> ${esc(x.name)} ${x.strict ? "" : `<span class="tag near">接近</span>`}</td>
+        <td>${esc(x.industry)}（${x.sector_rank}）</td>
+        <td>${fmt(x.close)}</td><td class="${cls(x.chg20)}">${pct(x.chg20)}</td><td class="${cls(x.chg60)}">${pct(x.chg60)}</td>
+        <td>${pct(x.dd252)}</td><td>${tl(x.trend)}</td><td>${esc(x.weakness)}</td>
+        <td style="text-align:left">${x.patterns.length ? x.patterns.map((p) => `<span class="tag">${esc(p)}</span>`).join(" ") : "—"}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">目前沒有符合條件的個股</td></tr>`}</tbody>
+    </table></div>
+    <p class="small muted">點選個股查看完整分析與停損試算。強勢股是「目前趨勢最強」的清單，不代表適合追高；進場前請看個股頁的進場型態與停損距離。</p>
+  </div>`;
+}
+$("#strong").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-code]"); if (tr) openStock(tr.dataset.code); });
+
+/* ---------------- 長線參考：波浪理論＋景氣燈號 ---------------- */
+let longtermLoaded = false;
+async function loadLongterm() {
+  if (longtermLoaded) return;
+  longtermLoaded = true;
+  try { renderLongterm(await getJSON("data/longterm.json")); }
+  catch (e) { longtermLoaded = false; $("#longterm").innerHTML = `<p class="warnbox">無法載入：${esc(e.message)}</p>`; }
+}
+function renderLongterm(lt) {
+  const w = lt.wave, b = lt.business || { items: [] };
+  let html = "";
+  if (w) {
+    const active = w.scenarios.find((x) => x.active);
+    html += `<div class="card">
+      <div class="row"><h3>波浪理論：加權指數</h3><span class="small muted">數浪標註 ${esc(w.as_of)}・資料 ${esc(w.date)}</span></div>
+      <p>${esc(w.summary)}</p>
+      ${w.stale ? `<div class="warnbox">數浪標註日之後又出現新的轉折（${w.new_pivots.map((p) => `${p.date} ${p.type === "H" ? "高" : "低"} ${fmt(p.price, 0)}`).join("、")}），標註可能需要重新檢視。</div>` : ""}
+      <div class="row" style="margin-top:6px"><span>目前收盤 <b class="num">${fmt(w.close)}</b></span>${active ? `<span class="badge ${active.name === "偏多" ? "attack" : active.name === "偏空" ? "defense" : "select"}">目前情境：${esc(active.name)}</span>` : ""}</div>
+      <div class="ranges"><button data-c="primary" class="on">主要數浪</button><button data-c="alternate">替代數浪</button></div>
+      <div class="chart huge" id="wchart"></div>
+      <p class="small muted">週 K 線（2022 年起）。標記為數浪標註；轉折高低點由程式自動找出。</p>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <div class="card"><h3>${esc(w.primary.name)}</h3><pre class="wave">${esc(w.primary.text)}</pre>
+        <h3 style="margin-top:14px">${esc(w.alternate.name)}</h3><pre class="wave">${esc(w.alternate.text)}</pre></div>
+      <div class="card"><h3>情境（依最新收盤自動判斷）</h3>
+        ${w.scenarios.map((x) => `<div class="scen ${x.active ? "active" : ""}"><b>${esc(x.name)}</b>${x.active ? `<span class="tag">目前</span>` : ""}<div>${esc(x.text)}</div></div>`).join("")}</div>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <div class="card"><h3>關鍵價位</h3><div class="table-wrap"><table><thead><tr><th>價位</th><th>意義</th><th>距收盤</th></tr></thead><tbody>
+        ${w.levels.map((l) => `<tr><td>${fmt(l.price, 0)}</td><td style="text-align:left;white-space:normal">${esc(l.label)}</td><td class="${cls(1 / (1 + l.dist) - 1)}">${pct(1 / (1 + l.dist) - 1)}</td></tr>`).join("")}
+      </tbody></table></div>
+      ${w.fib.map((f) => `<p class="small" style="margin:10px 0 2px"><b>費波那契回檔：${esc(f.name)}</b></p>
+        <div class="table-wrap"><table><tbody>${f.levels.map((l) => `<tr><td>${(l.ratio * 100).toFixed(1)}%</td><td>${fmt(l.price, 0)}</td><td class="${cls(1 / (1 + l.dist) - 1)}">${pct(1 / (1 + l.dist) - 1)}</td></tr>`).join("")}</tbody></table></div>`).join("")}
+      </div>
+      <div class="card"><h3>主要轉折（漲跌 ≥ 20%）</h3><div class="table-wrap"><table><thead><tr><th>日期</th><th>高／低</th><th>點位</th><th>幅度</th></tr></thead><tbody>
+        ${w.pivots_major.map((p) => `<tr><td>${esc(p.date)}</td><td>${p.type === "H" ? "高" : "低"}</td><td>${fmt(p.price, 0)}</td><td class="${cls(p.chg)}">${p.chg == null ? "—" : pct(p.chg)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="small muted">數浪很主觀，同一段走勢可以有不同數法，常要事後才能確認。</p></div>
+    </div>`;
+  }
+  html += `<div class="card" style="margin-top:12px"><h3>景氣對策信號（國發會）</h3>`;
+  if (!b.items.length) {
+    html += `<p class="warnbox">尚未取得景氣燈號資料。國發會網站擋雲端主機，請在家裡電腦取得：從國發會「景氣指標查詢系統」下載 CSV 後執行 <code>twtm macro import-ndc 檔案.csv</code>，或請本機 Claude Code 接上自動抓取（見 docs/claude-local-setup.md）。</p>`;
+  } else {
+    const last = b.items[b.items.length - 1];
+    html += `<div class="row"><span><span class="bigbadge lt-${last.color}">${esc(last.light)}</span>　<b class="num">${last.score}</b> 分</span><span class="small muted">${esc(last.month)}</span></div>
+      <div class="lights" title="近 ${b.items.length} 個月">${b.items.map((x) => `<span class="lt-${x.color}" title="${esc(x.month)} ${esc(x.light)} ${x.score} 分"></span>`).join("")}</div>
+      <p class="small muted">近 ${b.items.length} 個月，由左到右。紅燈 45–38、黃紅燈 37–32、綠燈 31–23、黃藍燈 22–17、藍燈 16–9 分。</p>
+      <div class="table-wrap"><table><thead><tr><th>月份</th><th>燈號</th><th>分數</th><th>領先指標</th><th>領先指標（不含趨勢）</th></tr></thead><tbody>
+      ${b.items.slice(-12).reverse().map((x) => `<tr><td>${esc(x.month)}</td><td>${esc(x.light)}</td><td>${x.score}</td><td>${x.leading == null ? "—" : fmt(x.leading)}</td><td>${x.leading_notrend == null ? "—" : fmt(x.leading_notrend)}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+  html += `<p class="small muted">景氣燈號為落後於股價的總經指標：股市常在藍燈時落底、在紅燈時見頂，適合當長線背景，不適合判斷短線進出。</p></div>`;
+  $("#longterm").innerHTML = html;
+  if (w) {
+    let wc = null;
+    const draw = (which) => {
+      if (wc) { try { wc.chart.remove(); } catch {} state.charts = state.charts.filter((c) => c !== wc.chart); }
+      const ch = { ...w.chart, ma10: w.chart.t.map(() => null), ma20: w.chart.t.map(() => null), ma60: w.chart.t.map(() => null) };
+      wc = drawChart($("#wchart"), ch);
+      if (!wc) return;
+      const marks = w[which].labels.map((l) => {
+        const i = w.chart.t.findIndex((t) => t >= l.date);
+        if (i < 0) return null;
+        const piv = (w.pivots_minor.concat(w.pivots_major)).find((p) => p.date === l.date);
+        const top = piv ? piv.type === "H" : w.chart.c[i] >= w.chart.o[i];
+        return { time: w.chart.t[i], position: top ? "aboveBar" : "belowBar", color: css("--accent"), shape: top ? "arrowDown" : "arrowUp", text: l.label };
+      }).filter(Boolean).sort((a, b) => (a.time < b.time ? -1 : 1));
+      wc.candles.setMarkers(marks);
+      (w.levels || []).forEach((l) => wc.candles.createPriceLine({ price: l.price, color: css("--muted"), lineWidth: 1, lineStyle: 2, title: fmt(l.price, 0) }));
+    };
+    draw("primary");
+    document.querySelectorAll("#longterm .ranges button").forEach((btn) => btn.addEventListener("click", () => {
+      document.querySelectorAll("#longterm .ranges button").forEach((o) => o.classList.toggle("on", o === btn));
+      draw(btn.dataset.c);
+    }));
+  }
 }
 
 function renderSectors(rows) {

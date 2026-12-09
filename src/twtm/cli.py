@@ -251,6 +251,13 @@ def cmd_site_build(args, conn) -> int:
     return 0
 
 
+def cmd_macro_import(args, conn) -> int:
+    from pathlib import Path
+    from .ingest.macro import import_csv
+    print(f"已匯入 {import_csv(conn, Path(args.csv))} 筆景氣指標月資料")
+    return 0
+
+
 def cmd_risk_show(args, conn) -> int:
     from .risk.levels import price_weakness
     from .signals import load_config
@@ -414,6 +421,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default="site")
     p.add_argument("--config")
     p.set_defaults(func=cmd_site_build)
+
+    mc = sub.add_parser("macro", help="月資料（景氣燈號）").add_subparsers(dest="cmd", required=True)
+    p = mc.add_parser("import-ndc", help="匯入國發會景氣指標 CSV")
+    p.add_argument("csv")
+    p.set_defaults(func=cmd_macro_import)
 
     rk = sub.add_parser("risk", help="風險分數").add_subparsers(dest="cmd", required=True)
     p = rk.add_parser("show", help="價格趨勢轉弱程度")

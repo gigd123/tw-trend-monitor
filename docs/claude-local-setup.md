@@ -195,6 +195,21 @@ Summarise in Traditional Chinese:
 - how to update (double-click the desktop shortcut after 15:00 on trading days);
 - anything that failed or was skipped.
 
+## Step 9 — Business cycle signal (景氣對策信號) data
+
+The cloud session could not reach the NDC site (HTTP 403), so the 長線參考 page shows
+"尚未取得" until data exists locally. On the owner's PC:
+
+1. Try to fetch NDC 景氣指標 monthly data (景氣對策信號綜合分數, 領先指標綜合指數,
+   領先指標不含趨勢指數) from the official NDC open data / 景氣指標查詢系統. If a stable
+   machine-readable URL works, implement `twtm macro update-ndc` in `src/twtm/ingest/macro.py`
+   writing rows to `macro_monthly` with series `ndc_signal_score`, `ndc_leading_index`,
+   `ndc_leading_notrend` (month `YYYY-MM`, source `ndc`), add an offline test with a recorded
+   fixture, and add it to `twtm daily` (failure must not stop the rest of the update).
+2. If automatic fetching is not possible, ask the owner to download the CSV in the browser and run
+   `twtm macro import-ndc <file.csv>` (Big5/UTF-8 and 民國 dates are handled).
+3. Rebuild and deploy (`scripts\update.bat`) and confirm the light shows on the 長線參考 tab.
+
 ## Troubleshooting
 
 | Symptom | Action |
