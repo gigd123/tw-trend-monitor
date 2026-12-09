@@ -79,8 +79,20 @@ def wave_page(df: pd.DataFrame, path: Path = WAVE_FILE) -> dict:
               for lv in cfg.get("levels", [])]
     as_of = pd.Timestamp(cfg["as_of"])
     new_pivots = [p for p in minor if pd.Timestamp(p["date"]) > as_of]
+    counts = []
+    for key in cfg.get("count_order", ["primary", "alternate"]):
+        c = cfg[key]
+        valid = None
+        if c.get("valid_when"):
+            low_since = float(d.loc[c["since"]:, "close"].min()) if c.get("since") else close
+            valid = eval_when(c["valid_when"], {"close": close, "low_since": low_since})
+        counts.append({"key": key, "short": c.get("short", c["name"]), "name": c["name"], "text": c["text"],
+                       "source": c.get("source", ""), "labels": c.get("labels", []),
+                       "levels": [{"price": lv["price"], "label": lv["label"], "dist": round(close / lv["price"] - 1, 4)}
+                                  for lv in c.get("levels", [])],
+                       "valid": valid, "invalid_text": c.get("invalid_text", "")})
     return {
-        "as_of": cfg["as_of"], "summary": cfg.get("summary", ""), "date": d.index[-1].strftime("%Y-%m-%d"),
+        "as_of": cfg["as_of"], "counts": counts, "summary": cfg.get("summary", ""), "date": d.index[-1].strftime("%Y-%m-%d"),
         "close": round(close, 2),
         "primary": {"name": cfg["primary"]["name"], "text": cfg["primary"]["text"],
                     "labels": cfg["primary"].get("labels", [])},

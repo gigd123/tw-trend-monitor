@@ -118,3 +118,14 @@ def test_strong_stocks_strict_first_then_near():
     assert [x["symbol"] for x in st["items"]][0] == "1101"
     assert {x["symbol"] for x in st["items"]} == {"1101", "1102", "1103"}
     assert [x["strict"] for x in st["items"]] == [True, False, False]
+
+
+def test_repo_wave_count_has_valid_third_count():
+    from twtm.site.wave import WAVE_FILE
+    import tomllib
+    cfg = tomllib.loads(WAVE_FILE.read_text(encoding="utf-8"))
+    for key in cfg["count_order"]:
+        c = cfg[key]
+        assert c["name"] and c["text"] and c["short"]
+        if "valid_when" in c:
+            eval_when(c["valid_when"], {"close": 1, "low_since": 1})

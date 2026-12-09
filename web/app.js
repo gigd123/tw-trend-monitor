@@ -157,13 +157,14 @@ function renderLongterm(lt) {
       <p>${esc(w.summary)}</p>
       ${w.stale ? `<div class="warnbox">數浪標註日之後又出現新的轉折（${w.new_pivots.map((p) => `${p.date} ${p.type === "H" ? "高" : "低"} ${fmt(p.price, 0)}`).join("、")}），標註可能需要重新檢視。</div>` : ""}
       <div class="row" style="margin-top:6px"><span>目前收盤 <b class="num">${fmt(w.close)}</b></span>${active ? `<span class="badge ${active.name === "偏多" ? "attack" : active.name === "偏空" ? "defense" : "select"}">目前情境：${esc(active.name)}</span>` : ""}</div>
-      <div class="ranges"><button data-c="primary" class="on">主要數浪</button><button data-c="alternate">替代數浪</button></div>
+      <div class="ranges">${w.counts.map((c, i) => `<button data-c="${i}" class="${i ? "" : "on"}">${esc(c.short)}</button>`).join("")}</div>
+      <p class="small muted" id="wcountnote"></p>
       <div class="chart huge" id="wchart"></div>
       <p class="small muted">週 K 線（2022 年起）。標記為數浪標註；轉折高低點由程式自動找出。</p>
     </div>
     <div class="two" style="margin-top:12px">
-      <div class="card"><h3>${esc(w.primary.name)}</h3><pre class="wave">${esc(w.primary.text)}</pre>
-        <h3 style="margin-top:14px">${esc(w.alternate.name)}</h3><pre class="wave">${esc(w.alternate.text)}</pre></div>
+      <div class="card">${w.counts.map((c, i) => `<h3${i ? ' style="margin-top:14px"' : ""}>${esc(c.name)}${c.valid === false ? ' <span class="tag near">已失效</span>' : c.valid ? ' <span class="tag">仍成立</span>' : ""}</h3>
+        ${c.source ? `<p class="small muted">${esc(c.source)}</p>` : ""}${c.valid === false ? `<p class="warnbox">${esc(c.invalid_text)}</p>` : ""}<pre class="wave">${esc(c.text)}</pre>`).join("")}</div>
       <div class="card"><h3>情境（依最新收盤自動判斷）</h3>
         ${w.scenarios.map((x) => `<div class="scen ${x.active ? "active" : ""}"><b>${esc(x.name)}</b>${x.active ? `<span class="tag">目前</span>` : ""}<div>${esc(x.text)}</div></div>`).join("")}</div>
     </div>
@@ -201,7 +202,10 @@ function renderLongterm(lt) {
       const ch = { ...w.chart, ma10: w.chart.t.map(() => null), ma20: w.chart.t.map(() => null), ma60: w.chart.t.map(() => null) };
       wc = drawChart($("#wchart"), ch);
       if (!wc) return;
-      const marks = w[which].labels.map((l) => {
+      const cnt = w.counts[which];
+      const note = $("#wcountnote");
+      if (note) note.textContent = cnt.levels.length ? `虛線（彩色）為此數法的預估點位：${cnt.levels.map((l) => `${fmt(l.price, 0)} ${l.label}`).join("；")}` : "";
+      const marks = cnt.labels.map((l) => {
         const i = w.chart.t.findIndex((t) => t >= l.date);
         if (i < 0) return null;
         const piv = (w.pivots_minor.concat(w.pivots_major)).find((p) => p.date === l.date);
@@ -210,8 +214,9 @@ function renderLongterm(lt) {
       }).filter(Boolean).sort((a, b) => (a.time < b.time ? -1 : 1));
       wc.candles.setMarkers(marks);
       (w.levels || []).forEach((l) => wc.candles.createPriceLine({ price: l.price, color: css("--muted"), lineWidth: 1, lineStyle: 2, title: fmt(l.price, 0) }));
+      cnt.levels.forEach((l) => wc.candles.createPriceLine({ price: l.price, color: css("--accent"), lineWidth: 1, lineStyle: 1, title: fmt(l.price, 0) }));
     };
-    draw("primary");
+    draw(0);
     document.querySelectorAll("#longterm .ranges button").forEach((btn) => btn.addEventListener("click", () => {
       document.querySelectorAll("#longterm .ranges button").forEach((o) => o.classList.toggle("on", o === btn));
       draw(btn.dataset.c);
