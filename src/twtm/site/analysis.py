@@ -43,7 +43,85 @@ def frame(conn: sqlite3.Connection, symbol: str, adjust: bool = True) -> pd.Data
     tr = pd.concat([df["high"] - df["low"], (df["high"] - prev).abs(), (df["low"] - prev).abs()],
                    axis=1).max(axis=1)
     df["atr"] = tr.rolling(14, min_periods=14).mean()
+    sar, up = parabolic_sar(df)
+    df["sar"], df["sar_up"] = sar, up
+    df.attrs["sar_next"], df.attrs["sar_next_up"] = sar.attrs.get("next"), sar.attrs.get("next_up")
     return df
+
+
+SAR_AF0, SAR_STEP, SAR_MAX = 0.02, 0.02, 0.2
+
+
+def parabolic_sar(df: pd.DataFrame, af0: float = SAR_AF0, step: float = SAR_STEP,
+                  af_max: float = SAR_MAX) -> tuple[pd.Series, pd.Series]:
+    """Wilder 拋物線轉向指標。sar[t] 是第 t 日適用的停損反轉價（第 t−1 日收盤後算出）。
+
+    - 起始：第 2 根收盤高於第 1 根視為多頭，SAR 取第 1 根最低價（空頭取最高價），EP 取第 1 根極值。
+    - 每日：SAR ＋ AF ×（EP − SAR）；多頭不得高於前兩日最低價（空頭不得低於前兩日最高價）。
+    - 創新極值時 AF 加 0.02，最高 0.2；盤中穿越 SAR 即反轉，新 SAR ＝ 原 EP。
+    """
+    n = len(df)
+    sar = np.full(n, np.nan)
+    up_arr = np.full(n, np.nan)
+    if n < 3:
+        return pd.Series(sar, index=df.index), pd.Series(up_arr, index=df.index)
+    h, l, c = df["high"].to_numpy(float), df["low"].to_numpy(float), df["close"].to_numpy(float)
+    up = c[1] >= c[0]
+    s_ = l[0] if up else h[0]
+    ep = h[0] if up else l[0]
+    af = af0
+    for t in range(1, n):
+        s_ = s_ + af * (ep - s_)
+        if up:
+            s_ = min(s_, l[t - 1], l[t - 2] if t >= 2 else l[t - 1])
+            if l[t] <= s_:                          # 反轉為空頭
+                sar[t], up_arr[t] = s_, 1.0         # 當日以原本多頭 SAR 出場
+                up, s_, ep, af = False, ep, l[t], af0
+                continue
+            sar[t], up_arr[t] = s_, 1.0
+            if h[t] > ep:
+                ep, af = h[t], min(af + step, af_max)
+        else:
+            s_ = max(s_, h[t - 1], h[t - 2] if t >= 2 else h[t - 1])
+            if h[t] >= s_:                          # 反轉為多頭
+                sar[t], up_arr[t] = s_, 0.0
+                up, s_, ep, af = True, ep, h[t], af0
+                continue
+            sar[t], up_arr[t] = s_, 0.0
+            if l[t] < ep:
+                ep, af = l[t], min(af + step, af_max)
+    # 最後一日收盤後的狀態（明天適用的 SAR）
+    nxt = s_ + af * (ep - s_)
+    nxt = min(nxt, l[-1], l[-2]) if up else max(nxt, h[-1], h[-2])
+    sar_s = pd.Series(sar, index=df.index)
+    sar_s.attrs["next"], sar_s.attrs["next_up"] = float(nxt), bool(up)
+    return sar_s, pd.Series(up_arr, index=df.index)
+
+
+def sar_info(df: pd.DataFrame) -> dict | None:
+    """目前 SAR 狀態：方向、明日適用的 SAR、最近一次翻轉日。"""
+    if "sar" not in df or df["sar"].isna().all():
+        return None
+    up = bool(df.attrs.get("sar_next_up", df["sar"].attrs.get("next_up")))
+    nxt = df.attrs.get("sar_next", df["sar"].attrs.get("next"))
+    # 狀態序列：當日收盤後的方向（反轉當日即為新方向）
+    state = []
+    u = df["sar_up"].to_numpy()
+    lows, highs, sars = df["low"].to_numpy(), df["high"].to_numpy(), df["sar"].to_numpy()
+    for i in range(len(df)):
+        if np.isnan(u[i]):
+            state.append(None)
+            continue
+        flipped = (u[i] == 1 and lows[i] <= sars[i]) or (u[i] == 0 and highs[i] >= sars[i])
+        state.append((u[i] == 1) != flipped)
+    days = 0
+    for v in reversed(state):
+        if v != up:
+            break
+        days += 1
+    since = df.index[-days].strftime("%Y-%m-%d") if 0 < days < len(df) else None
+    return {"up": up, "next": None if nxt is None else round(nxt, 2), "days": days, "since": since,
+            "dist": None if not nxt else round(float(df["close"].iloc[-1]) / nxt - 1, 4)}
 
 
 # ---------------- 短中長線 ----------------
@@ -132,7 +210,9 @@ def chart(df: pd.DataFrame, n: int) -> dict:
     return {"t": [x.strftime("%Y-%m-%d") for x in d.index], "o": r(d.open), "h": r(d.high),
             "l": r(d.low), "c": r(d.close),
             "v": [None if pd.isna(v) else int(v) for v in d.volume] if "volume" in d else [],
-            "ma10": r(d.ma10), "ma20": r(d.ma20), "ma60": r(d.ma60)}
+            "ma10": r(d.ma10), "ma20": r(d.ma20), "ma60": r(d.ma60),
+            "sar": r(d.sar) if "sar" in d else [],
+            "sar_up": [None if pd.isna(v) else int(v) for v in d.sar_up] if "sar_up" in d else []}
 
 
 def summary(df: pd.DataFrame) -> dict:
@@ -186,7 +266,7 @@ def recent_signals(conn: sqlite3.Connection, symbol: str, cfg: dict, days: int =
 def index_overview(conn: sqlite3.Connection, symbol: str, cfg: dict) -> dict:
     df = frame(conn, symbol, adjust=False)
     return {"symbol": symbol, "name": INDEX_NAMES.get(symbol, symbol), **summary(df),
-            "trend": trend(df), "weakness": weakness(df, cfg), "chart": chart(df, 66),
+            "trend": trend(df), "weakness": weakness(df, cfg), "sar": sar_info(df), "chart": chart(df, 66),
             "chart_long": chart(df, 260), "levels": key_levels(df),
             "signals": recent_signals(conn, symbol, cfg) if symbol in ("TAIEX", "TPEX") else None}
 
@@ -408,7 +488,7 @@ def stock_analysis(conn, symbol: str, info: dict, df: pd.DataFrame, m: dict, sec
         "turnover20_e": None if turnover_e is None else round(turnover_e, 3),
         "limit_up_60": m["limit_up_60"], "limit_up_120": m["limit_up_120"],
         "trend": tr, "weakness": w, "patterns": pats, "supports": supports(df),
-        "checks": checks, "sector": sector,
+        "checks": checks, "sector": sector, "sar": sar_info(df),
         "ma": {f"ma{n}": None if pd.isna(t[f"ma{n}"]) else round(float(t[f"ma{n}"]), 2) for n in (5, 10, 20, 60)},
         "ma10_rising": bool(len(df) > 5 and t.ma10 > df["ma10"].iloc[-6]),
         "ma20_rising": bool(len(df) > 5 and t.ma20 > df["ma20"].iloc[-6]),

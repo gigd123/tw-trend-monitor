@@ -56,6 +56,14 @@ function drawChart(el, ch, { volume = false, bars = 0 } = {}) {
     s.setData(ch.t.map((t, i) => (ch[key][i] == null ? { time: t } : { time: t, value: ch[key][i] })));
   };
   line("ma10", "#c08a1e"); line("ma20", "#8a5cf6"); line("ma60", "#2b8fd6");
+  if (ch.sar && ch.sar.length) {
+    // 多、空各一條同色序列（LWC 4.2 隱藏連線時不支援逐點顏色）
+    [[1, SAR_UP], [0, SAR_DOWN]].forEach(([dir, color]) => {
+      const sar = chart.addLineSeries({ color, lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5,
+        priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+      sar.setData(ch.t.map((t, i) => (ch.sar[i] == null || ch.sar_up[i] !== dir ? { time: t } : { time: t, value: ch.sar[i] })));
+    });
+  }
   if (volume && ch.v && ch.v.length) {
     const v = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", color: css("--line") });
     chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
@@ -84,6 +92,11 @@ document.addEventListener("click", (e) => {
     ul.hidden = ul.dataset.list === `${id}-${b.dataset.k}` ? !ul.hidden : true;
   });
 });
+const SAR_UP = "#2b6fd6", SAR_DOWN = "#e0457b";
+function sarLine(x) {
+  if (!x) return "";
+  return `<div class="weak">SAR：<b style="color:${x.up ? SAR_UP : SAR_DOWN}">${x.up ? "多頭（點在股價下方）" : "空頭（點在股價上方）"}</b>${x.since ? `・${esc(x.since)} 翻${x.up ? "多" : "空"}，已 ${x.days} 日` : ""}・明日 SAR ${fmt(x.next)}（距收盤 ${pct(1 / (1 + x.dist) - 1)}）<span class="small muted">　參考用，未經回測</span></div>`;
+}
 function weakLine(w) {
   if (!w || w.level == null) return "";
   const c = w.level >= 2 ? "down" : w.level === 1 ? "flat" : "up";
@@ -109,9 +122,9 @@ function renderMarket(m) {
       <div class="row"><span class="price">${fmt(x.close)}</span>
         <span class="num ${cls(x.chg1)}">${pct(x.chg1, 2)}</span></div>
       <div class="small muted num">5 日 <span class="${cls(x.chg5)}">${pct(x.chg5)}</span>・20 日 <span class="${cls(x.chg20)}">${pct(x.chg20)}</span>・60 日 <span class="${cls(x.chg60)}">${pct(x.chg60)}</span>・距一年高 ${pct(x.dd252)}</div>
-      ${trendBlock(x.trend, `idx${i}`)}${weakLine(x.weakness)}
+      ${trendBlock(x.trend, `idx${i}`)}${weakLine(x.weakness)}${sarLine(x.sar)}
       <div class="chart" id="ichart${i}"></div>
-      <div class="small muted legend"><span style="color:#c08a1e">━ 10 日</span>　<span style="color:#8a5cf6">━ 20 日</span>　<span style="color:#2b8fd6">━ 季線</span></div></div>`).join("");
+      <div class="small muted legend"><span style="color:#c08a1e">━ 10 日</span>　<span style="color:#8a5cf6">━ 20 日</span>　<span style="color:#2b8fd6">━ 季線</span>　<span style="color:${SAR_UP}">• SAR 多</span>　<span style="color:${SAR_DOWN}">• SAR 空</span></div></div>`).join("");
   m.indices.forEach((x, i) => drawChart($(`#ichart${i}`), x.chart));
   renderSectors(m.sectors);
   renderStrong(m.strong, m.trust);
@@ -122,27 +135,43 @@ const amt = (e) => (e == null ? "—" : `${e > 0 ? "+" : ""}${fmt(e, 2)} 億`);
 const sizeTag = (x) => (x.size ? `<span class="tag ${x.size === "小型" ? "near" : ""}">${esc(x.size)}</span>` : "—");
 const trustCell = (it) => (it ? `${it.trust_days20} 天・<span class="${cls(it.trust_amt20_e)}">${amt(it.trust_amt20_e)}</span>` : "—");
 
+function sectorCounts(items) {
+  const m = {};
+  items.forEach((x) => { if (x.industry) m[x.industry] = (m[x.industry] || 0) + 1; });
+  return m;
+}
+function sectorNote(items) {
+  const m = sectorCounts(items);
+  const list = Object.entries(m).sort((a, b) => b[1] - a[1]);
+  const heavy = list.filter(([, n]) => n >= 3);
+  return `<p class="small ${heavy.length ? "" : "muted"}" style="margin:8px 0 0">產業分布：${list.map(([k, n]) => `${esc(k)} ${n}`).join("、")}。${heavy.length ? `<b>${heavy.map(([k]) => esc(k)).join("、")}集中度高</b>：同產業走勢高度連動，實際買進建議同產業最多 2 檔。` : ""}</p>`;
+}
+const sectorTag = (x, counts) => (counts[x.industry] >= 3 ? ` <span class="tag near">同產業 ${counts[x.industry]}</span>` : "");
+
 function renderTrust(tr) {
   if (!tr || !tr.n_days) return `<div class="card" style="margin-top:12px"><h3>投信近 20 日常買</h3><p class="warnbox">尚無個股法人資料。執行 <code>twtm stocks inst</code>（每日更新已包含）後重新產生網站。</p></div>`;
   const tl = (t) => ["short", "mid", "long"].map((k) => `<span class="chip ${trendCls(t[k])}" style="padding:1px 7px">${esc(t[k])}</span>`).join(" ");
+  const tcounts = sectorCounts(tr.items);
   return `<div class="card" style="margin-top:12px"><h3>投信近 20 日常買</h3>
     <p class="small muted">${esc(tr.criteria)}。符合 ${tr.count} 檔，列前 ${tr.items.length} 檔。${tr.n_days < 20 ? `（目前只有 ${tr.n_days} 個交易日的資料）` : ""}</p>
     <div class="table-wrap"><table>
       <thead><tr><th>個股</th><th>規模</th><th>產業</th><th>買超天數</th><th>連買</th><th>20 日買超</th><th>占股本</th><th>20 日漲跌</th><th>短／中／長</th></tr></thead>
       <tbody>${tr.items.map((x) => `<tr class="link" data-code="${esc(x.symbol)}">
         <td><b>${esc(x.symbol)}</b> ${esc(x.name)}</td><td>${sizeTag(x)}</td>
-        <td>${esc(x.industry || "—")}${x.sector_tier === "主流候選" ? ` <span class="tag">主流</span>` : ""}</td>
+        <td>${esc(x.industry || "—")}${x.sector_tier === "主流候選" ? ` <span class="tag">主流</span>` : ""}${sectorTag(x, tcounts)}</td>
         <td>${x.trust_days20} / 20</td><td>${x.trust_streak || "—"}</td>
         <td class="${cls(x.trust_amt20_e)}">${amt(x.trust_amt20_e)}</td>
         <td>${x.trust_pct_cap20 != null ? pct(x.trust_pct_cap20, 2).replace("+", "") : "—"}</td>
         <td class="${cls(x.chg20)}">${pct(x.chg20)}</td><td>${tl(x.trend)}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">目前沒有符合條件的個股</td></tr>`}</tbody>
     </table></div>
+    ${sectorNote(tr.items)}
     <p class="small muted">金額以每日買超股數 × 當日收盤估算。占股本＝20 日買超股數 ÷ 發行股數（以面額 10 元估算），中小型股投信持續買進時這個比例會比較明顯。投信也會因季底作帳、基金申購贖回而進出，常買不代表會漲。</p>
   </div>`;
 }
 
 function renderStrong(st, trust) {
   if (!st) { $("#strong").innerHTML = `<p class="muted">尚無資料</p>`; return; }
+  const scounts = sectorCounts(st.items);
   const tl = (t) => ["short", "mid", "long"].map((k) => `<span class="chip ${trendCls(t[k])}" style="padding:1px 7px">${esc(t[k])}</span>`).join(" ");
   $("#strong").innerHTML = `
   <div class="card">
@@ -153,11 +182,12 @@ function renderStrong(st, trust) {
       <tbody>${st.items.map((x) => `<tr class="link" data-code="${esc(x.symbol)}">
         <td><b>${esc(x.symbol)}</b> ${esc(x.name)} ${x.strict ? "" : `<span class="tag near">接近</span>`}</td>
         <td>${sizeTag(x)}</td>
-        <td>${esc(x.industry)}（${x.sector_rank}）</td>
+        <td>${esc(x.industry)}（${x.sector_rank}）${sectorTag(x, scounts)}</td>
         <td>${fmt(x.close)}</td><td class="${cls(x.chg20)}">${pct(x.chg20)}</td><td class="${cls(x.chg60)}">${pct(x.chg60)}</td>
         <td>${pct(x.dd252)}</td><td>${tl(x.trend)}</td><td>${trustCell(x.inst)}</td><td>${esc(x.weakness)}</td>
         <td style="text-align:left">${x.patterns.length ? x.patterns.map((p) => `<span class="tag">${esc(p)}</span>`).join(" ") : "—"}</td></tr>`).join("") || `<tr><td colspan="11" class="muted">目前沒有符合條件的個股</td></tr>`}</tbody>
     </table></div>
+    ${sectorNote(st.items)}
     <p class="small muted">規模依市值排名：前 50 名大型、51～150 名中型、其餘小型。投信 20 日＝近 20 個交易日投信買超天數・累計買超金額。點選個股查看完整分析與停損試算。強勢股是「目前趨勢最強」的清單，不代表適合追高；進場前請看個股頁的進場型態與停損距離。</p>
   </div>${renderTrust(trust)}`;
 }
@@ -290,7 +320,7 @@ function renderIndexDetail(sym) {
     <div class="small muted num">5 日 <span class="${cls(x.chg5)}">${pct(x.chg5)}</span>・20 日 <span class="${cls(x.chg20)}">${pct(x.chg20)}</span>・60 日 <span class="${cls(x.chg60)}">${pct(x.chg60)}</span>・距一年高 ${pct(x.dd252)}</div>
     <div class="ranges">${RANGES.map(([l, n], i) => `<button data-n="${n}" class="${i === 1 ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="chart huge" id="dchart"></div>
-    <div class="small muted legend"><span style="color:#c08a1e">━ 10 日線</span>　<span style="color:#8a5cf6">━ 20 日線</span>　<span style="color:#2b8fd6">━ 季線</span>${hasVol ? "　柱狀：成交量" : ""}</div>
+    <div class="small muted legend"><span style="color:#c08a1e">━ 10 日線</span>　<span style="color:#8a5cf6">━ 20 日線</span>　<span style="color:#2b8fd6">━ 季線</span>　<span style="color:${SAR_UP}">• SAR 多</span>　<span style="color:${SAR_DOWN}">• SAR 空</span>${hasVol ? "　柱狀：成交量" : ""}</div>
   </div>
   <div class="three">${Object.entries(names).map(([k, [n, span]]) => `<div class="card">
       <h4>${n}<span class="chip ${trendCls(x.trend[k].label)}"><b>${esc(x.trend[k].label)}</b> ${esc(x.trend[k].score)}</span></h4>
@@ -299,7 +329,7 @@ function renderIndexDetail(sym) {
     </div>`).join("")}</div>
   <div class="two" style="margin-top:12px">
     <div class="card"><h3>價格轉弱程度</h3>
-      ${weakLine(w)}
+      ${weakLine(w)}${sarLine(x.sar)}
       <ul class="states">
         ${stateRow(st.A, "收盤連續 3 日在 20 日線之下（跌破後站不回）")}
         ${stateRow(st.B, "5 日線在 20 日線之下")}
@@ -399,9 +429,9 @@ function renderStock(s) {
     <div class="small muted num">5 日 <span class="${cls(s.chg5)}">${pct(s.chg5)}</span>・20 日 <span class="${cls(s.chg20)}">${pct(s.chg20)}</span>・60 日 <span class="${cls(s.chg60)}">${pct(s.chg60)}</span>・距一年高 ${pct(s.dd252)}</div>
     <div class="small muted">${sizeTxt}・20 日均成交 ${s.turnover20_e != null ? fmt(s.turnover20_e, 2) + " 億" : "—"}・ATR ${fmt(s.atr)}</div>
     ${instTxt}
-    ${trendBlock(s.trend, "stk")}${weakLine(s.weakness)}
+    ${trendBlock(s.trend, "stk")}${weakLine(s.weakness)}${sarLine(s.sar)}
     <div class="chart big" id="schart"></div>
-    <div class="small muted legend"><span style="color:#c08a1e">━ 10 日線</span>　<span style="color:#8a5cf6">━ 20 日線</span>　<span style="color:#2b8fd6">━ 季線</span></div>
+    <div class="small muted legend"><span style="color:#c08a1e">━ 10 日線</span>　<span style="color:#8a5cf6">━ 20 日線</span>　<span style="color:#2b8fd6">━ 季線</span>　<span style="color:${SAR_UP}">• SAR 多</span>　<span style="color:${SAR_DOWN}">• SAR 空</span></div>
   </div>
   <div class="two" style="margin-top:12px">
     <div class="card"><h3>策略檢查（主流動能波段）</h3>
@@ -413,6 +443,7 @@ function renderStock(s) {
         <label>買進價<input id="entry" type="number" inputmode="decimal" step="0.01" placeholder="${fmt(s.close)}"></label>
         <label>交易資金（元）<input id="capital" type="number" inputmode="numeric" step="10000" placeholder="1000000"></label>
         <label>單筆風險（%）<input id="risk" type="number" inputmode="decimal" step="0.1" value="1"></label>
+        <label>單檔上限（%）<input id="cap" type="number" inputmode="decimal" step="1" value="10"></label>
       </div>
       <div id="calcout"></div>
     </div>
@@ -424,7 +455,7 @@ function renderStock(s) {
   </div>`;
   const drawn = drawChart($("#schart"), s.chart, { volume: true });
   const recalc = () => { $("#calcout").innerHTML = calcStops(s, drawn); };
-  ["entry", "capital", "risk"].forEach((id) => {
+  ["entry", "capital", "risk", "cap"].forEach((id) => {
     const el = $(`#${id}`);
     try { const v = localStorage.getItem(`twtm.${id}.${id === "entry" ? s.symbol : "all"}`); if (v) el.value = v; } catch {}
     el.addEventListener("input", () => {
@@ -445,6 +476,7 @@ function calcStops(s, drawn) {
   const entry = parseFloat($("#entry").value) || s.close;
   const capital = parseFloat($("#capital").value) || 0;
   const riskPct = (parseFloat($("#risk").value) || 1) / 100;
+  const capPct = Math.min((parseFloat($("#cap").value) || 10) / 100, 1);
   const atr = s.atr || s.close * 0.03;
   const buf = 0.3 * atr;
   const notes = [];
@@ -487,12 +519,15 @@ function calcStops(s, drawn) {
   let size = "";
   if (capital > 0 && risk > 0) {
     const sharesByRisk = capital * riskPct / risk;
-    const shares = Math.floor(Math.min(sharesByRisk, capital / entry));
-    const amt = sharesByRisk * entry;
+    const sharesByCap = capital * capPct / entry;
+    const capped = sharesByCap < sharesByRisk;
+    const shares = Math.floor(Math.min(sharesByRisk, sharesByCap));
+    const amt = shares * entry;
+    const loss = shares * risk;
     const lots = Math.floor(shares / 1000);
     const qty = lots >= 1 ? `${lots.toLocaleString()} 張` + (shares % 1000 >= 100 ? `＋${shares % 1000} 股` : "") : `${shares.toLocaleString()} 股（零股）`;
-    size = `<div><div class="k">建議部位（風險 ${pct(riskPct, 1).replace("+", "")}）</div><div class="v">${qty}</div>
-      <div class="d">約 ${fmt(Math.min(amt, capital), 0)} 元${amt > capital ? "（超過資金上限）" : ""}；停損時虧損約 ${fmt(capital * riskPct, 0)} 元（未計手續費與跳空）</div></div>`;
+    size = `<div><div class="k">建議部位（風險 ${pct(riskPct, 1).replace("+", "")}・單檔上限 ${pct(capPct, 0).replace("+", "")}）</div><div class="v">${qty}</div>
+      <div class="d">約 ${fmt(amt, 0)} 元（占資金 ${pct(amt / capital, 1).replace("+", "")}）；停損時虧損約 ${fmt(loss, 0)} 元（未計手續費與跳空）${capped ? "。<b>受單檔上限限制</b>：依風險可買更多，但單檔不超過上限" : ""}</div></div>`;
   }
 
   // 把停損畫在圖上
@@ -510,6 +545,7 @@ function calcStops(s, drawn) {
       <div><div class="k">目前移動停損</div><div class="v down">${fmt(trail)}</div><div class="d">${esc(trailBasis)}</div></div>
       <div><div class="k">停利參考 2R ／ 3R</div><div class="v up">${fmt(t2)} ／ ${fmt(t3)}</div><div class="d">每 1R ＝ ${fmt(risk)}（${pct(risk / entry)}）</div></div>
       ${mm ? `<div><div class="k">等幅測量目標</div><div class="v up">${fmt(mm)}</div><div class="d">突破位 ${fmt(bo.level)} ＋ 整理區高度</div></div>` : ""}
+      ${s.sar ? `<div><div class="k">SAR 停損參考</div><div class="v" style="color:${s.sar.up ? SAR_UP : SAR_DOWN}">${fmt(s.sar.next)}</div><div class="d">${s.sar.up ? "多頭：盤中跌破即翻空" : "目前為空頭（SAR 在股價上方），不建議進場"}；僅供參考，尚未回測</div></div>` : ""}
       ${size}
     </div>
     ${broken ? `<div class="warnbox">收盤 ${fmt(s.close)} 已跌破移動停損 ${fmt(trail)}：依規則應評估出場。</div>` : ""}
