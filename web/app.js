@@ -235,6 +235,23 @@ function renderLongterm(lt) {
       <p class="small muted">數浪很主觀，同一段走勢可以有不同數法，常要事後才能確認。</p></div>
     </div>`;
   }
+  const pr = lt.pe_river || { items: [] };
+  const BAND_COLORS = ["#7b3fbf", "#2747a8", "#2e9e4f", "#e0b400", "#e07b00", "#c0392b"];
+  html += `<div class="card" style="margin-top:12px"><h3>本益比河流圖（加權指數）</h3>`;
+  if (!pr.items.length) {
+    html += `<p class="warnbox">尚未取得大盤本益比資料。執行 <code>twtm valuation update</code>（每日更新已包含，第一次約 40 分鐘）後重新產生網站。</p>`;
+  } else {
+    html += `<div class="row"><span>目前本益比 <b class="num">${fmt(pr.pe, 1)}</b> 倍</span><span class="small muted">收盤 ${fmt(pr.close)}（${esc(pr.date)}）・隱含 EPS ${fmt(pr.eps, 0)} 點（${esc(pr.eps_date)} 財報基準）</span></div>
+      <p class="small">${esc(pr.since.slice(0, 4))} 年以來：中位數 ${fmt(pr.pe_median, 1)} 倍、最低 ${fmt(pr.pe_min, 1)}、最高 ${fmt(pr.pe_max, 1)}；目前高於 ${(pr.pe_pct * 100).toFixed(0)}% 的月份。</p>
+      <div class="chart huge" id="pechart"></div>
+      <div class="small muted legend">${pr.multiples.map((m, i) => `<span style="color:${BAND_COLORS[i]}">━ ${m} 倍</span>`).join("　")}　<b>━ 加權指數（月底）</b></div>
+      <div class="table-wrap"><table><thead><tr><th>本益比</th><th>對應指數（目前 EPS）</th><th>距收盤</th></tr></thead><tbody>
+        ${pr.levels.map((l, i) => `<tr><td><span style="color:${BAND_COLORS[i]}">●</span> ${l.m} 倍</td><td>${fmt(l.price, 0)}</td><td class="${cls(l.dist)}">${pct(l.dist)}</td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="small muted">大盤本益比＝有獲利（有本益比）上市公司的總市值 ÷ 總盈餘（近四季 EPS，證交所個股本益比）；歷史股數以目前股本近似、不含已下市公司，與官方數字略有差異。
+      EPS 是已公布的過去四季，會落後；獲利下修時整條河流會往下移。本益比適合判斷長線貴或便宜，不適合抓短線買賣點。</p>`;
+  }
+  html += `</div>`;
   html += `<div class="card" style="margin-top:12px"><h3>景氣對策信號（國發會）</h3>`;
   if (!b.items.length) {
     html += `<p class="warnbox">尚未取得景氣燈號資料。國發會網站擋雲端主機，請在家裡電腦取得：從國發會「景氣指標查詢系統」下載 CSV 後執行 <code>twtm macro import-ndc 檔案.csv</code>，或請本機 Claude Code 接上自動抓取（見 docs/claude-local-setup.md）。</p>`;
@@ -249,6 +266,21 @@ function renderLongterm(lt) {
   }
   html += `<p class="small muted">景氣燈號為落後於股價的總經指標：股市常在藍燈時落底、在紅燈時見頂，適合當長線背景，不適合判斷短線進出。</p></div>`;
   $("#longterm").innerHTML = html;
+  if (pr.items.length && window.LightweightCharts) {
+    const chart = LightweightCharts.createChart($("#pechart"), {
+      autoSize: true, layout: { background: { color: "transparent" }, textColor: css("--muted"), fontSize: 11 },
+      grid: { vertLines: { color: css("--line") }, horzLines: { color: css("--line") } },
+      rightPriceScale: { borderColor: css("--line"), mode: 1 }, timeScale: { borderColor: css("--line") },
+      localization: { locale: "zh-TW" } });
+    pr.multiples.forEach((m, i) => {
+      const s = chart.addLineSeries({ color: BAND_COLORS[i], lineWidth: 1, priceLineVisible: false, lastValueVisible: false });
+      s.setData(pr.items.map((x) => ({ time: x.t, value: x.bands[i] })));
+    });
+    const idx = chart.addLineSeries({ color: css("--text") || "#222", lineWidth: 2, priceLineVisible: false });
+    idx.setData(pr.items.map((x) => ({ time: x.t, value: x.c })));
+    chart.timeScale().fitContent();
+    state.charts.push(chart);
+  }
   if (w) {
     let wc = null;
     const draw = (which) => {

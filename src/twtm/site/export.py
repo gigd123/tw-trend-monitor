@@ -261,8 +261,40 @@ def longterm(conn: sqlite3.Connection) -> dict:
         log.warning("波浪頁失敗：%s", e)
         out["wave"] = None
     try:
+        out["pe_river"] = pe_river(conn, A.frame(conn, "TAIEX", adjust=False))
+    except Exception as e:  # noqa: BLE001
+        log.warning("本益比河流圖失敗：%s", e)
+        out["pe_river"] = {"items": []}
+    try:
         out["business"] = business_page(conn)
     except Exception as e:  # noqa: BLE001
         log.warning("景氣燈號失敗：%s", e)
         out["business"] = {"items": []}
     return out
+
+
+PE_BANDS = (10, 14, 18, 22, 26, 30)
+
+
+def pe_river(conn: sqlite3.Connection, taiex: "pd.DataFrame") -> dict:
+    """本益比河流圖：每月最後交易日的大盤本益比與隱含 EPS；河流線＝EPS × 倍數。"""
+    rows = [dict(r) for r in conn.execute("SELECT trade_date, pe, eps, taiex FROM market_valuation ORDER BY trade_date")]
+    if not rows:
+        return {"items": []}
+    last = rows[-1]
+    close = float(taiex["close"].iloc[-1]) if len(taiex) else last["taiex"]
+    date_close = taiex.index[-1].strftime("%Y-%m-%d") if len(taiex) else last["trade_date"]
+    pe_now = close / last["eps"]
+    hist = sorted(r["pe"] for r in rows)
+    pct = sum(1 for x in hist if x <= pe_now) / len(hist)
+    items = [{"t": r["trade_date"], "c": r["taiex"], "pe": r["pe"], "eps": r["eps"],
+              "bands": [round(r["eps"] * m) for m in PE_BANDS]} for r in rows]
+    if date_close > last["trade_date"]:
+        items.append({"t": date_close, "c": close, "pe": round(pe_now, 2), "eps": last["eps"],
+                      "bands": [round(last["eps"] * m) for m in PE_BANDS]})
+    return {"items": items, "multiples": list(PE_BANDS), "date": date_close, "close": round(close, 2),
+            "eps": last["eps"], "eps_date": last["trade_date"], "pe": round(pe_now, 2),
+            "pe_pct": round(pct, 3), "pe_median": hist[len(hist) // 2], "pe_min": hist[0], "pe_max": hist[-1],
+            "since": rows[0]["trade_date"],
+            "levels": [{"m": m, "price": round(last["eps"] * m), "dist": round(last["eps"] * m / close - 1, 4)}
+                       for m in PE_BANDS]}

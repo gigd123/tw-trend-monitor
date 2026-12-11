@@ -22,7 +22,7 @@ DEFAULT_DB = Path(os.environ.get("TWTM_DB", "data/twtm.db"))
 # 數字越大越優先。低優先來源不能覆蓋高優先來源的資料。
 SOURCE_PRIORITY = {"taifex": 2, "twse": 2, "tpex": 2, "ndc": 2, "ndc_csv": 2, "yahoo": 1, "finmind": 1, "inferred": 0}
 
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -194,6 +194,18 @@ CREATE TABLE IF NOT EXISTS inst_stock (
     PRIMARY KEY (symbol, trade_date)
 );
 CREATE INDEX IF NOT EXISTS inst_stock_date ON inst_stock(trade_date);
+
+-- ===== v8：大盤評價（上市股票市值加權本益比；每月最後交易日＋最新一日）=====
+CREATE TABLE IF NOT EXISTS market_valuation (
+    trade_date TEXT PRIMARY KEY,
+    pe         REAL NOT NULL,     -- 有本益比（獲利）公司的 總市值 ÷ 總盈餘
+    eps        REAL NOT NULL,     -- 加權指數收盤 ÷ pe（隱含指數 EPS，點）
+    taiex      REAL NOT NULL,
+    coverage   REAL,              -- 有本益比公司市值 ÷ 可計算市值
+    n          INTEGER,
+    source     TEXT NOT NULL,     -- twse_bwibbu
+    fetched_at TEXT NOT NULL
+);
 """
 
 
