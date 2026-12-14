@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from twtm import db
 from twtm.site.export import assign_size, inst_summary, trust_favorites
@@ -69,3 +70,30 @@ def test_trust_favorites_filter_and_order():
           _a("1103", 10, 10, mk(9, 9.0)), _a("1104", 10, 10, mk(12, -1.0)), _a("00878", 10, 10, mk(20, 9))]
     tf = trust_favorites(xs)
     assert [x["symbol"] for x in tf["items"]] == ["1102", "1101"]
+
+
+def test_inst_rankings_windows_and_sides():
+    from twtm.site.export import inst_rankings
+    conn = db.connect(":memory:")
+    days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-11-02", periods=20)]
+    flows = {"1101": 1000, "1102": -2000, "1103": 500, "0050": 99999}
+    for d in days:
+        for sym, f in flows.items():
+            # 1103 只有最近 5 天以前是賣超，最近 5 天買超
+            t = f if sym != "1103" or d >= days[-5] else -3000
+            conn.execute("INSERT INTO inst_stock VALUES (?, ?, ?, ?, 0, 0, 'twse', 't')", (sym, d, t, -t))
+            conn.execute("INSERT INTO price_daily(symbol, trade_date, open, high, low, close, volume, turnover, source, fetched_at) "
+                         "VALUES (?, ?, 10, 10, 10, 10, 100000, 1e6, 'twse', 't')", (sym, d))
+    a = lambda s: {"symbol": s, "name": s, "industry": "X", "size": "小型", "close": 10,  # noqa: E731
+                   "chart": {"t": days, "c": [10.0] * 19 + [11.0]},
+                   "trend": {k: {"label": "偏多"} for k in ("short", "mid", "long")}}
+    r = inst_rankings(conn, days[-1], {s: a(s) for s in flows})
+    assert [w["days"] for w in r["windows"]] == [5, 10, 20]
+    w5, w20 = r["windows"][0], r["windows"][2]
+    assert [x["symbol"] for x in w5["foreign"]["buy"]] == ["1101", "1103"]
+    assert w5["foreign"]["buy"][0]["lots"] == 5 and w5["foreign"]["buy"][0]["amt_e"] == round(5000 * 10 / 1e8, 2)
+    assert [x["symbol"] for x in w20["foreign"]["sell"]] == ["1103", "1102"]   # 1103 20 日累計為賣超且較大
+    assert [x["symbol"] for x in w5["trust"]["buy"]] == ["1102"]               # 投信方向相反
+    assert all(x["symbol"] != "0050" for w in r["windows"] for k in ("foreign", "trust")
+               for side in ("buy", "sell") for x in w[k][side])
+    assert w5["foreign"]["buy"][0]["chg"] == pytest.approx(0.1)

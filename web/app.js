@@ -24,6 +24,7 @@ document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () 
 }));
 function showTab(name) {
   if (name === "longterm") loadLongterm();
+  if (name === "inst") loadInst();
   const hl = name === "index" ? "market" : name;
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === hl));
   document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
@@ -140,11 +141,11 @@ function sectorCounts(items) {
   items.forEach((x) => { if (x.industry) m[x.industry] = (m[x.industry] || 0) + 1; });
   return m;
 }
-function sectorNote(items) {
+function sectorNote(items, advice = true) {
   const m = sectorCounts(items);
   const list = Object.entries(m).sort((a, b) => b[1] - a[1]);
   const heavy = list.filter(([, n]) => n >= 3);
-  return `<p class="small ${heavy.length ? "" : "muted"}" style="margin:8px 0 0">產業分布：${list.map(([k, n]) => `${esc(k)} ${n}`).join("、")}。${heavy.length ? `<b>${heavy.map(([k]) => esc(k)).join("、")}集中度高</b>：同產業走勢高度連動，實際買進建議同產業最多 2 檔。` : ""}</p>`;
+  return `<p class="small ${heavy.length ? "" : "muted"}" style="margin:8px 0 0">產業分布：${list.map(([k, n]) => `${esc(k)} ${n}`).join("、")}。${heavy.length ? `<b>${heavy.map(([k]) => esc(k)).join("、")}集中度高</b>${advice ? "：同產業走勢高度連動，實際買進建議同產業最多 2 檔。" : "：法人資金集中在這些族群。"}` : ""}</p>`;
 }
 const sectorTag = (x, counts) => (counts[x.industry] >= 3 ? ` <span class="tag near">同產業 ${counts[x.industry]}</span>` : "");
 
@@ -192,6 +193,59 @@ function renderStrong(st, trust) {
   </div>${renderTrust(trust)}`;
 }
 $("#strong").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-code]"); if (tr) openStock(tr.dataset.code); });
+
+/* ---------------- 法人買賣超排行 ---------------- */
+let instData = null;
+const instSel = { w: 0, who: "foreign" };
+try { const v = JSON.parse(localStorage.getItem("twtm.inst") || "null"); if (v) Object.assign(instSel, v); } catch {}
+async function loadInst() {
+  if (instData) return;
+  try { instData = await getJSON("data/inst.json"); renderInst(); }
+  catch (e) { $("#inst").innerHTML = `<p class="warnbox">無法載入法人資料：${esc(e.message)}。執行 <code>twtm stocks inst</code> 後重新產生網站。</p>`; }
+}
+function renderInst() {
+  const d = instData;
+  if (!d || !d.windows || !d.windows.length) { $("#inst").innerHTML = `<p class="warnbox">尚無個股法人資料。執行 <code>twtm stocks inst</code>（每日更新已包含）後重新產生網站。</p>`; return; }
+  if (instSel.w >= d.windows.length) instSel.w = 0;
+  const w = d.windows[instSel.w], blk = w[instSel.who];
+  const tl = (t) => ["short", "mid"].map((k) => `<span class="chip ${trendCls(t[k])}" style="padding:1px 7px">${esc(t[k])}</span>`).join(" ");
+  const table = (items, side) => {
+    const counts = sectorCounts(items);
+    return `<div class="table-wrap"><table>
+      <thead><tr><th>個股</th><th>${side === "buy" ? "買超" : "賣超"}金額</th><th>張數</th><th>${side === "buy" ? "買超" : "賣超"}天數</th><th>區間漲跌</th><th>規模</th><th>產業</th><th>占成交量</th><th>短／中</th></tr></thead>
+      <tbody>${items.map((x) => `<tr class="link" data-code="${esc(x.symbol)}">
+        <td><b>${esc(x.symbol)}</b> ${esc(x.name)}</td>
+        <td class="${cls(x.amt_e)}">${amt(x.amt_e)}</td><td>${x.lots.toLocaleString()}</td>
+        <td>${side === "buy" ? x.buy_days : x.sell_days} / ${w.days}</td>
+        <td class="${cls(x.chg)}">${pct(x.chg)}</td><td>${sizeTag(x)}</td>
+        <td>${esc(x.industry || "—")}${sectorTag(x, counts)}</td>
+        <td>${x.vol_share == null ? "—" : pct(x.vol_share, 1).replace("+", "")}</td>
+        <td>${tl(x.trend)}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">無</td></tr>`}</tbody>
+    </table></div>${items.length ? sectorNote(items, false) : ""}`;
+  };
+  $("#inst").innerHTML = `
+  <div class="card">
+    <div class="ranges" id="instw">${d.windows.map((x, i) => `<button data-w="${i}" class="${i === instSel.w ? "on" : ""}">${esc(x.label)}</button>`).join("")}</div>
+    <div class="ranges" id="instwho">${[["foreign", "外資"], ["trust", "投信"]].map(([k, n]) => `<button data-who="${k}" class="${k === instSel.who ? "on" : ""}">${n}</button>`).join("")}</div>
+    <p class="small muted">${esc(w.start)} ～ ${esc(w.end)}（${w.days} 個交易日）・${esc(blk.name)}在上市櫃普通股合計 <span class="${cls(blk.total_e)}">${amt(blk.total_e)}</span></p>
+  </div>
+  <div class="card" style="margin-top:12px"><h3>${esc(blk.name)}買超前 ${blk.buy.length} 名</h3>${table(blk.buy, "buy")}</div>
+  <div class="card" style="margin-top:12px"><h3>${esc(blk.name)}賣超前 ${blk.sell.length} 名</h3>${table(blk.sell, "sell")}</div>
+  <p class="small muted">金額以每日買賣超股數 × 當日收盤估算；外資含外資自營商。占成交量＝區間淨買賣超股數 ÷ 區間成交股數。區間漲跌為區間第一天前一日收盤到最新收盤（還原權息）。
+  法人買賣超是籌碼面參考，尚未回測驗證；外資常因指數調整、匯率、避險而大量進出，單一區間的買賣超不代表後續漲跌。點選個股查看完整分析。</p>`;
+}
+$("#inst").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-w], button[data-who]");
+  if (b) {
+    if (b.dataset.w != null) instSel.w = +b.dataset.w;
+    if (b.dataset.who) instSel.who = b.dataset.who;
+    try { localStorage.setItem("twtm.inst", JSON.stringify(instSel)); } catch {}
+    renderInst();
+    return;
+  }
+  const tr = e.target.closest("tr[data-code]");
+  if (tr) openStock(tr.dataset.code);
+});
 
 /* ---------------- 長線參考：波浪理論＋景氣燈號 ---------------- */
 let longtermLoaded = false;

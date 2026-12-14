@@ -104,6 +104,10 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
     market["trust"] = trust_favorites(all_a)
     _dump(out / "data" / "market.json", market)
     _dump(out / "data" / "longterm.json", longterm(conn))
+    if frames:
+        by_sym = {a["symbol"]: a for a in all_a}
+        _dump(out / "data" / "inst.json",
+              inst_rankings(conn, max(frames[s].index[-1] for s in frames).strftime("%Y-%m-%d"), by_sym))
     for key, recs in shards.items():
         _dump(out / "data" / "stocks" / f"{key}.json", recs)
     index = [[s, info[s]["name"], info[s]["market"], info[s].get("industry") or ""]
@@ -188,6 +192,65 @@ def inst_summary(conn: sqlite3.Connection, latest: str, n20: int = 20, n60: int 
                     "trust_vol_share20": round(o["trust_net20"] / o["vol20"], 4) if o["vol20"] else None,
                     "n_days": min(len(dates), n60)}
     return res
+
+
+INST_WINDOWS = ((5, "一週"), (10, "10 日"), (20, "一個月"))
+INST_WHO = (("foreign", "外資", "foreign_net"), ("trust", "投信", "trust_net"))
+
+
+def inst_rankings(conn: sqlite3.Connection, latest: str, by_sym: dict[str, dict], n: int = 20) -> dict:
+    """外資、投信在各區間的買超／賣超排行（金額以每日買賣超股數 × 當日收盤估算，只含普通股）。"""
+    dates = [r[0] for r in conn.execute(
+        "SELECT DISTINCT trade_date FROM inst_stock WHERE trade_date <= ? ORDER BY trade_date DESC LIMIT ?",
+        (latest, max(w for w, _ in INST_WINDOWS)))]
+    if not dates or dates[0] != latest:
+        return {"date": None, "windows": []}
+    rows = conn.execute(
+        "SELECT i.symbol, i.trade_date, i.foreign_net, i.trust_net, p.close, p.volume "
+        "FROM inst_stock i LEFT JOIN price_daily p ON p.symbol=i.symbol AND p.trade_date=i.trade_date "
+        "WHERE i.trade_date BETWEEN ? AND ?", (dates[-1], latest)).fetchall()
+    rank = {d: i for i, d in enumerate(dates)}          # 0 = 最新一天
+    windows = []
+    for w, label in INST_WINDOWS:
+        if len(dates) < w:
+            continue
+        agg: dict[tuple[str, str], dict] = {}
+        for r in rows:
+            if rank[r["trade_date"]] >= w or r["symbol"] not in by_sym or not _common(by_sym[r["symbol"]]):
+                continue
+            for key, _, col in INST_WHO:
+                net = r[col] or 0
+                o = agg.setdefault((key, r["symbol"]), {"shares": 0.0, "amt": 0.0, "buy_days": 0, "sell_days": 0, "vol": 0.0})
+                o["shares"] += net
+                o["amt"] += net * (r["close"] or 0)
+                o["buy_days"] += net > 0
+                o["sell_days"] += net < 0
+                o["vol"] += r["volume"] or 0
+        start = dates[w - 1]
+        block = {"days": w, "label": label, "start": start, "end": latest}
+        for key, name, _ in INST_WHO:
+            xs = [(sym, o) for (k, sym), o in agg.items() if k == key and o["amt"]]
+            def item(sym, o):
+                a = by_sym[sym]
+                c = a.get("chart") or {}
+                ts, cs = c.get("t") or [], c.get("c") or []
+                chg = None
+                if start in ts and cs:
+                    i = ts.index(start)
+                    if i > 0 and cs[i - 1]:
+                        chg = round(cs[-1] / cs[i - 1] - 1, 4)   # 區間第一天之前的收盤到最新收盤
+                return {"symbol": sym, "name": a["name"], "industry": a.get("industry"), "size": a.get("size"),
+                        "amt_e": round(o["amt"] / 1e8, 2), "lots": round(o["shares"] / 1000),
+                        "buy_days": o["buy_days"], "sell_days": o["sell_days"],
+                        "vol_share": round(o["shares"] / o["vol"], 4) if o["vol"] else None,
+                        "chg": chg, "close": a.get("close"),
+                        "trend": {k: a["trend"][k]["label"] for k in ("short", "mid", "long")}}
+            buys = sorted((x for x in xs if x[1]["amt"] > 0), key=lambda x: -x[1]["amt"])[:n]
+            sells = sorted((x for x in xs if x[1]["amt"] < 0), key=lambda x: x[1]["amt"])[:n]
+            block[key] = {"name": name, "buy": [item(*x) for x in buys], "sell": [item(*x) for x in sells],
+                          "total_e": round(sum(o["amt"] for _, o in xs) / 1e8, 1)}
+        windows.append(block)
+    return {"date": latest, "windows": windows, "generated_at": utc_now_iso()}
 
 
 TRUST_MIN_DAYS = 10    # 近 20 日至少 10 天買超才算「常買」
