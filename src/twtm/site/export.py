@@ -221,9 +221,14 @@ def inst_rankings(conn: sqlite3.Connection, latest: str, by_sym: dict[str, dict]
         if len(dates) < w:
             continue
         agg: dict[tuple[str, str], dict] = {}
+        both: dict[str, dict] = {}       # 外資、投信同一天同方向的天數
         for r in rows:
             if rank[r["trade_date"]] >= w or r["symbol"] not in by_sym or not _common(by_sym[r["symbol"]]):
                 continue
+            f, t = r["foreign_net"] or 0, r["trust_net"] or 0
+            o = both.setdefault(r["symbol"], {"buy_days": 0, "sell_days": 0})
+            o["buy_days"] += f > 0 and t > 0
+            o["sell_days"] += f < 0 and t < 0
             for key, _, col in INST_WHO:
                 net = r[col] or 0
                 o = agg.setdefault((key, r["symbol"]), {"shares": 0.0, "amt": 0.0, "buy_days": 0, "sell_days": 0, "vol": 0.0})
@@ -234,27 +239,45 @@ def inst_rankings(conn: sqlite3.Connection, latest: str, by_sym: dict[str, dict]
                 o["vol"] += r["volume"] or 0
         start = dates[w - 1]
         block = {"days": w, "label": label, "start": start, "end": latest}
+
+        def item(sym, o):
+            a = by_sym[sym]
+            c = a.get("chart") or {}
+            ts, cs = c.get("t") or [], c.get("c") or []
+            chg = None
+            if start in ts and cs:
+                i = ts.index(start)
+                if i > 0 and cs[i - 1]:
+                    chg = round(cs[-1] / cs[i - 1] - 1, 4)   # 區間第一天之前的收盤到最新收盤
+            return {"symbol": sym, "name": a["name"], "industry": a.get("industry"), "size": a.get("size"),
+                    "amt_e": round(o["amt"] / 1e8, 2), "lots": round(o["shares"] / 1000),
+                    "buy_days": o["buy_days"], "sell_days": o["sell_days"],
+                    "vol_share": round(o["shares"] / o["vol"], 4) if o["vol"] else None,
+                    "chg": chg, "close": a.get("close"),
+                    "trend": {k: a["trend"][k]["label"] for k in ("short", "mid", "long")}}
+
         for key, name, _ in INST_WHO:
             xs = [(sym, o) for (k, sym), o in agg.items() if k == key and o["amt"]]
-            def item(sym, o):
-                a = by_sym[sym]
-                c = a.get("chart") or {}
-                ts, cs = c.get("t") or [], c.get("c") or []
-                chg = None
-                if start in ts and cs:
-                    i = ts.index(start)
-                    if i > 0 and cs[i - 1]:
-                        chg = round(cs[-1] / cs[i - 1] - 1, 4)   # 區間第一天之前的收盤到最新收盤
-                return {"symbol": sym, "name": a["name"], "industry": a.get("industry"), "size": a.get("size"),
-                        "amt_e": round(o["amt"] / 1e8, 2), "lots": round(o["shares"] / 1000),
-                        "buy_days": o["buy_days"], "sell_days": o["sell_days"],
-                        "vol_share": round(o["shares"] / o["vol"], 4) if o["vol"] else None,
-                        "chg": chg, "close": a.get("close"),
-                        "trend": {k: a["trend"][k]["label"] for k in ("short", "mid", "long")}}
             buys = sorted((x for x in xs if x[1]["amt"] > 0), key=lambda x: -x[1]["amt"])[:n]
             sells = sorted((x for x in xs if x[1]["amt"] < 0), key=lambda x: x[1]["amt"])[:n]
             block[key] = {"name": name, "buy": [item(*x) for x in buys], "sell": [item(*x) for x in sells],
                           "total_e": round(sum(o["amt"] for _, o in xs) / 1e8, 1)}
+
+        # 外資、投信區間累計同為買超（或同為賣超），依兩者合計金額排序
+        def both_item(sym):
+            fo, tr = agg[("foreign", sym)], agg[("trust", sym)]
+            sm = {"amt": fo["amt"] + tr["amt"], "shares": fo["shares"] + tr["shares"], "vol": fo["vol"],
+                  "buy_days": both[sym]["buy_days"], "sell_days": both[sym]["sell_days"]}
+            return {**item(sym, sm), "foreign_e": round(fo["amt"] / 1e8, 2), "trust_e": round(tr["amt"] / 1e8, 2),
+                    "foreign_days": fo["buy_days"] if sm["amt"] > 0 else fo["sell_days"],
+                    "trust_days": tr["buy_days"] if sm["amt"] > 0 else tr["sell_days"]}
+        syms = [s for s in both if ("foreign", s) in agg]
+        same_buy = [s for s in syms if agg[("foreign", s)]["amt"] > 0 and agg[("trust", s)]["amt"] > 0]
+        same_sell = [s for s in syms if agg[("foreign", s)]["amt"] < 0 and agg[("trust", s)]["amt"] < 0]
+        tot = lambda s: agg[("foreign", s)]["amt"] + agg[("trust", s)]["amt"]  # noqa: E731
+        block["both"] = {"name": "外資＋投信", "count_buy": len(same_buy), "count_sell": len(same_sell),
+                         "buy": [both_item(s) for s in sorted(same_buy, key=lambda s: -tot(s))[:n]],
+                         "sell": [both_item(s) for s in sorted(same_sell, key=tot)[:n]]}
         windows.append(block)
     return {"date": latest, "windows": windows, "generated_at": utc_now_iso()}
 
