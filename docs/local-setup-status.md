@@ -27,3 +27,15 @@
 - 為了在正式內容上線前確認 Access 鎖有效，先部署了一個只有「網站準備中」字樣的測試頁。
 - Zero Trust 第一次進入時，會先導到 get-started 頁面，要先完成 team name 和 Free 方案設定，才能新增應用程式。
 - 這台電腦的 Git Bash `curl` 會回傳 error 43，改用 PowerShell `Invoke-WebRequest` 測試。
+
+## 2026-12-14 十二月功能更新（依 `docs/claude-local-update-2026-12.md`）
+
+- pull 到 `4a597c7`，`pip install -e ".[dev]"`，164 passed。
+- `scripts\update.bat` 一次跑完（約 1 小時），全程沒有 HTTP 307，部署成功。
+  - 個股法人：寫入 13,245 筆（略過已有的 108 段）；`inst_stock` 2026-09-11 ～ 2026-12-14
+  - 大盤本益比：只需更新 2 筆；`market_valuation` 2010-01-29 ～ 2026-12-14，205 筆
+  - 大盤籌碼：抓取 314 段、寫入 272,381 筆；`margin_market` 2026-06-22 ～ 2026-12-14，
+    `opt_pcr` 與 `fut_large_trader` 2023-12-15 ～ 2026-12-14
+  - `site build`：indices 6、stocks 2,330、資料日期 2026-12-14
+- `twtm prices check` 全部 OK：台股到 2026-12-14，美股到 2026-12-11。
+- 尚待：擁有者在網站上確認新頁面（大盤籌碼、法人買賣、SAR、本益比河流圖）；景氣燈號仍未匯入。
