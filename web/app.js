@@ -129,6 +129,102 @@ function renderMarket(m) {
   m.indices.forEach((x, i) => drawChart($(`#ichart${i}`), x.chart));
   renderSectors(m.sectors);
   renderStrong(m.strong, m.trust);
+  renderChips(m.chips);
+}
+
+/* ---------------- 大盤籌碼 ---------------- */
+const signed = (v, d = 0, u = "") => (v == null ? "—" : `${v > 0 ? "+" : ""}${fmt(v, d)}${u}`);
+function lineChart(el, lines, { refs = [] } = {}) {
+  if (!window.LightweightCharts || !el) return;
+  const chart = LightweightCharts.createChart(el, {
+    autoSize: true, layout: { background: { color: "transparent" }, textColor: css("--muted"), fontSize: 11 },
+    grid: { vertLines: { color: css("--line") }, horzLines: { color: css("--line") } },
+    rightPriceScale: { borderColor: css("--line") }, leftPriceScale: { borderColor: css("--line"), visible: lines.some((l) => l.left) },
+    timeScale: { borderColor: css("--line") }, localization: { locale: "zh-TW" } });
+  lines.forEach((l, i) => {
+    if (!l.data || !l.data.length) return;
+    const s = chart.addLineSeries({ color: l.color, lineWidth: l.width || 2, priceScaleId: l.left ? "left" : "right",
+      priceLineVisible: false, lastValueVisible: true, title: "",
+      priceFormat: { type: "price", precision: l.prec || 0, minMove: l.prec ? 0.1 : 1 } });
+    s.setData(l.data.map(([t, v]) => (v == null ? { time: t } : { time: t, value: v })));
+    if (i === 0) refs.forEach((r) => s.createPriceLine({ price: r.price, color: css("--muted"), lineWidth: 1, lineStyle: 2, title: r.title || "" }));
+  });
+  chart.timeScale().fitContent();
+  state.charts.push(chart);
+}
+function chgN(series, n) {
+  if (!series || series.length <= n) return null;
+  const a = series[series.length - 1 - n][1], b = series[series.length - 1][1];
+  return a && b != null ? b / a - 1 : null;
+}
+function marginRead(amtChg, idxChg) {
+  if (amtChg == null || idxChg == null) return "";
+  const up = idxChg > 0.005, down = idxChg < -0.005, mu = amtChg > 0, md = amtChg < 0;
+  if (down && mu) return "近 5 日指數跌、融資增：散戶逢低承接，籌碼偏凌亂。";
+  if (up && md) return "近 5 日指數漲、融資減：漲勢不靠散戶槓桿，籌碼較安定。";
+  if (up && mu) return "近 5 日融資隨指數增加。";
+  if (down && md) return "近 5 日融資隨指數減少（去槓桿）。";
+  return "";
+}
+function maintTag(v) {
+  if (v == null) return "";
+  const [t, c] = v < 140 ? ["低", "down"] : v < 160 ? ["偏低", "flat"] : v < 175 ? ["中性", ""] : ["偏高", "up"];
+  return ` <span class="tag ${c === "down" ? "near" : ""}">${t}</span>`;
+}
+function renderChips(ch) {
+  const box = $("#chips");
+  if (!box) return;
+  if (!ch) {
+    box.innerHTML = `<div class="card"><p class="muted">尚無大盤籌碼資料（執行 <code>twtm chips update</code> 後重新產生網站）。</p></div>`;
+    return;
+  }
+  const m = ch.margin, p = ch.pcr, lt = ch.large;
+  const idx5 = chgN(ch.taiex, 5);
+  const cards = [];
+  if (m) {
+    cards.push(`<div class="card"><div class="row"><h3>融資餘額</h3><span class="small muted">${esc(m.date)}</span></div>
+      <div class="row"><span class="price">${fmt(m.amt_e, 0)} 億</span><span class="num small">5 日 <span class="${cls(m.amt_chg5)}">${signed(m.amt_chg5, 0, " 億")}</span>・20 日 <span class="${cls(m.amt_chg20)}">${signed(m.amt_chg20, 0, " 億")}</span></span></div>
+      <p class="small">${esc(marginRead(m.amt_chg5, idx5))}</p>
+      <div class="chart" id="cmargin"></div>
+      <div class="small muted legend"><span style="color:#d9822b">━ 融資金額（億，左）</span>　<span style="color:${css("--text") || "#222"}">━ 加權指數（右）</span></div></div>`);
+    cards.push(`<div class="card"><div class="row"><h3>融資維持率（估算）</h3><span class="small muted">${esc(m.maint_date || "—")}</span></div>
+      <div class="row"><span>上市 <b class="price">${m.maint_twse == null ? "—" : fmt(m.maint_twse, 1) + "%"}</b>${maintTag(m.maint_twse)}</span>
+        <span>上櫃 <b>${m.maint_tpex == null ? "—" : fmt(m.maint_tpex, 1) + "%"}</b>${maintTag(m.maint_tpex)}</span></div>
+      <div class="chart" id="cmaint"></div>
+      <div class="small muted legend"><span style="color:#2b6fd6">━ 上市</span>　<span style="color:#8a5cf6">━ 上櫃</span>　<span>┄ 160%、140%</span></div>
+      <p class="small muted">＝個股融資張數 × 收盤 ÷ 融資金額。經驗值：低於約 160% 偏低、140% 以下常伴隨斷頭賣壓（個股 130% 追繳），未回測。</p></div>`);
+    cards.push(`<div class="card"><div class="row"><h3>借券賣出餘額</h3><span class="small muted">${esc(m.date)}</span></div>
+      <div class="row"><span class="price">${fmt(m.sbl_e, 0)} 億</span><span class="num small">5 日 <span class="${cls(-m.sbl_chg5)}">${signed(m.sbl_chg5, 0, " 億")}</span>・20 日 <span class="${cls(-m.sbl_chg20)}">${signed(m.sbl_chg20, 0, " 億")}</span></span></div>
+      <p class="small muted">融券 ${fmt(m.short_lots, 0)} 張（5 日 ${signed(m.short_chg5)}）。借券賣出以外資、法人為主（含避險），餘額市值會隨股價變動。</p>
+      <div class="chart" id="csbl"></div>
+      <div class="small muted legend"><span style="color:#e0457b">━ 借券賣出餘額市值（億，左）</span>　<span>━ 加權指數（右）</span></div></div>`);
+  }
+  if (p) {
+    cards.push(`<div class="card"><div class="row"><h3>選擇權 Put/Call 比</h3><span class="small muted">${esc(p.date)}</span></div>
+      <div class="row"><span>未平倉 <b class="price">${fmt(p.oi, 1)}%</b></span><span class="num small">20 日均 ${fmt(p.oi_avg20, 1)}%・5 日 ${signed(p.oi_chg5, 1)}・近一年百分位 ${p.oi_pct1y == null ? "—" : Math.round(p.oi_pct1y * 100)}</span></div>
+      <p class="small muted">成交量 P/C ${fmt(p.vol, 1)}%。台灣常見解讀：未平倉 P/C 上升＝賣方在下方賣 Put 建立支撐（偏多），下降偏空；結算前後會失真，解讀有爭議，未回測。</p>
+      <div class="chart" id="cpcr"></div>
+      <div class="small muted legend"><span style="color:#2b8fd6">━ 未平倉 P/C</span>　<span style="color:#c08a1e">━ 成交量 P/C</span>　<span>┄ 100%</span></div></div>`);
+  }
+  if (lt) {
+    cards.push(`<div class="card"><div class="row"><h3>台指期大額交易人</h3><span class="small muted">${esc(lt.date)}</span></div>
+      <div class="row"><span>前十大淨部位 <b class="price ${cls(lt.top10)}">${signed(lt.top10)}</b> 口</span><span class="num small">5 日 ${signed(lt.top10_chg5)}・20 日 ${signed(lt.top10_chg20)}</span></div>
+      <div class="small">前十大特定法人 <b class="${cls(lt.legal10)}">${signed(lt.legal10)}</b>（5 日 ${signed(lt.legal10_chg5)}）・前五大 ${signed(lt.top5)}・外資台指期 <b class="${cls(lt.foreign)}">${signed(lt.foreign)}</b>（5 日 ${signed(lt.foreign_chg5)}）</div>
+      <div class="chart" id="clarge"></div>
+      <div class="small muted legend"><span style="color:#d9822b">━ 前十大交易人</span>　<span style="color:#2b6fd6">━ 前十大特定法人</span>　<span style="color:#8a5cf6">━ 外資（大台口數）</span></div>
+      <p class="small muted">全部月份合計；大額交易人以大台計（小台 ÷4、微台 ÷20），外資只計大台，兩者口徑不同，看方向與變化即可。</p></div>`);
+  }
+  box.innerHTML = cards.join("");
+  $("#chipsnote").textContent = "大盤籌碼為參考資訊，尚未回測驗證，不納入市場環境判斷；短線籌碼常領先價格，但也常反覆。";
+  const tx = { data: ch.taiex, color: css("--text") || "#222", width: 1 };
+  if (m) {
+    lineChart($("#cmargin"), [{ data: m.series.amt, color: "#d9822b", left: true }, tx]);
+    lineChart($("#cmaint"), [{ data: m.series.maint_twse, color: "#2b6fd6", prec: 1 }, { data: m.series.maint_tpex, color: "#8a5cf6", prec: 1 }],
+      { refs: [{ price: 160 }, { price: 140 }] });
+    lineChart($("#csbl"), [{ data: m.series.sbl, color: "#e0457b", left: true }, tx]);
+  }
+  if (p) lineChart($("#cpcr"), [{ data: p.series.oi, color: "#2b8fd6", prec: 1 }, { data: p.series.vol, color: "#c08a1e", width: 1, prec: 1 }], { refs: [{ price: 100 }] });
+  if (lt) lineChart($("#clarge"), [{ data: lt.series.top10, color: "#d9822b" }, { data: lt.series.legal10, color: "#2b6fd6" }, { data: lt.series.foreign, color: "#8a5cf6" }], { refs: [{ price: 0 }] });
 }
 
 /* ---------------- 強勢股 ---------------- */

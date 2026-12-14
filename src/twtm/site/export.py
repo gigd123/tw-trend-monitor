@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .. import utc_now_iso
 from . import analysis as A
+from .chips import market_chips
 
 log = logging.getLogger(__name__)
 
@@ -80,7 +81,7 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
               "breadth": breadth, "sectors": sectors,
               "notes": ["短中長線判斷：每項 5 個條件，符合 4 項以上偏多、1 項以下偏空，其餘震盪。",
                         "價格轉弱程度（pw-v1）為已回測驗證的警示指標；個股進出場規則尚未回測驗證。",
-                        "大戶籌碼、大單資料目前沒有納入。",
+                        "大盤籌碼儀表板（融資、借券、Put/Call 比、大額交易人）為參考資訊，尚未回測；分點、集保大戶資料目前沒有納入。",
                         "本頁為個人研究工具，不構成投資建議。"]}
 
     shards: dict[str, dict] = {}
@@ -102,6 +103,11 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
             a["inst"]["trust_pct_cap20"] = round(a["inst"]["trust_net20"] / (a["capital_e"] * 1e7), 5)
     market["strong"] = strong_stocks(all_a)
     market["trust"] = trust_favorites(all_a)
+    try:
+        market["chips"] = market_chips(conn, market["data_date"])
+    except Exception as e:  # noqa: BLE001
+        log.warning("大盤籌碼無法產生：%s", e)
+        market["chips"] = None
     _dump(out / "data" / "market.json", market)
     _dump(out / "data" / "longterm.json", longterm(conn))
     if frames:

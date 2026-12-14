@@ -22,7 +22,7 @@ DEFAULT_DB = Path(os.environ.get("TWTM_DB", "data/twtm.db"))
 # 數字越大越優先。低優先來源不能覆蓋高優先來源的資料。
 SOURCE_PRIORITY = {"taifex": 2, "twse": 2, "tpex": 2, "ndc": 2, "ndc_csv": 2, "yahoo": 1, "finmind": 1, "inferred": 0}
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -205,6 +205,54 @@ CREATE TABLE IF NOT EXISTS market_valuation (
     n          INTEGER,
     source     TEXT NOT NULL,     -- twse_bwibbu
     fetched_at TEXT NOT NULL
+);
+-- ===== v9：大盤籌碼 =====
+-- 個股信用交易與借券賣出餘額（上市＋上櫃）
+CREATE TABLE IF NOT EXISTS margin_stock (
+    symbol      TEXT NOT NULL,
+    trade_date  TEXT NOT NULL,
+    margin_lots INTEGER,          -- 融資餘額（張）
+    short_lots  INTEGER,          -- 融券餘額（張）
+    sbl_shares  INTEGER,          -- 借券賣出餘額（股）
+    source      TEXT NOT NULL,    -- twse | tpex
+    fetched_at  TEXT NOT NULL,
+    PRIMARY KEY (symbol, trade_date)
+);
+CREATE INDEX IF NOT EXISTS margin_stock_date ON margin_stock(trade_date);
+
+-- 市場合計（market：TWSE | TPEx）
+CREATE TABLE IF NOT EXISTS margin_market (
+    trade_date   TEXT NOT NULL,
+    market       TEXT NOT NULL,
+    margin_lots  INTEGER,         -- 融資餘額（張）
+    margin_amt_k REAL,            -- 融資金額（仟元）
+    short_lots   INTEGER,         -- 融券餘額（張）
+    sbl_shares   INTEGER,         -- 借券賣出餘額（股）
+    source       TEXT NOT NULL,
+    fetched_at   TEXT NOT NULL,
+    PRIMARY KEY (trade_date, market)
+);
+
+-- 選擇權 Put/Call 比（臺指選擇權等全部選擇權，期交所公布值）
+CREATE TABLE IF NOT EXISTS opt_pcr (
+    trade_date TEXT PRIMARY KEY,
+    put_vol    INTEGER, call_vol INTEGER, vol_ratio REAL,   -- 比率為 %
+    put_oi     INTEGER, call_oi  INTEGER, oi_ratio  REAL,
+    source     TEXT NOT NULL,
+    fetched_at TEXT NOT NULL
+);
+
+-- 期貨大額交易人未沖銷部位（目前只存 TX；month 999999＝全部月份，trader_type 0 全部／1 特定法人）
+CREATE TABLE IF NOT EXISTS fut_large_trader (
+    trade_date  TEXT NOT NULL,
+    contract    TEXT NOT NULL,
+    month       TEXT NOT NULL,
+    trader_type INTEGER NOT NULL,
+    top5_buy INTEGER, top5_sell INTEGER, top10_buy INTEGER, top10_sell INTEGER,
+    market_oi   INTEGER,
+    source      TEXT NOT NULL,
+    fetched_at  TEXT NOT NULL,
+    PRIMARY KEY (trade_date, contract, month, trader_type)
 );
 """
 
