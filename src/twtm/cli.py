@@ -276,6 +276,14 @@ def cmd_chips_backfill(args, conn) -> int:
     return 1 if res.stopped_reason else 0
 
 
+def cmd_site_calendar(args, conn) -> int:
+    from pathlib import Path
+    from .site.calendar import build
+    res = build(Path(args.out), base_url=args.base_url)
+    print(f"財經行事曆已產生於 {args.out}/calendar：{len(res['months'])} 個月份、{res['events']} 個事件")
+    return 0
+
+
 def cmd_stocks_inst(args, conn) -> int:
     from .ingest import stocks
     if args.start:
@@ -494,6 +502,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default="site")
     p.add_argument("--config")
     p.set_defaults(func=cmd_site_build)
+    p = st.add_parser("calendar", help="只產生公開的財經行事曆（/calendar/、robots.txt、sitemap.xml）")
+    p.add_argument("--out", default="site")
+    p.add_argument("--base-url", help="公開網址（預設 TWTM_SITE_URL 或 https://tw-trend-monitor.pages.dev）")
+    p.set_defaults(func=cmd_site_calendar)
 
     mc = sub.add_parser("macro", help="月資料（景氣燈號）").add_subparsers(dest="cmd", required=True)
     p = mc.add_parser("import-ndc", help="匯入國發會景氣指標 CSV")

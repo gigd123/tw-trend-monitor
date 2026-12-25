@@ -1,0 +1,109 @@
+/* 財經行事曆（公開頁）：只被 /calendar/ 頁面使用，不引用私人頁面的任何資源 */
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --text: #1c2026; --muted: #646b76; --line: #e2e5ea; --accent: #2457c5;
+  --today: #fff6dc; --other: #f0f1f4;
+  --c-us-fed: #2b5fd9; --c-us-data: #0f8a8a; --c-tw-cbc: #c2410c; --c-tw-futures: #8b3fd1;
+  --c-tw-holiday: #6b7280; --c-tw-rule: #a16207;
+  --tip-bg: #1f2430; --tip-text: #f4f6fa; --tip-muted: #b9c0cc;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --card: #1c2027; --text: #e6e9ee; --muted: #9aa3af; --line: #2d333c; --accent: #7ea6ff;
+    --today: #3a3220; --other: #181b21;
+    --c-us-fed: #6f97ff; --c-us-data: #3cc2c2; --c-tw-cbc: #f08a54; --c-tw-futures: #b88aff;
+    --c-tw-holiday: #9aa3af; --c-tw-rule: #e0b34a;
+    --tip-bg: #2b313c; --tip-text: #f4f6fa; --tip-muted: #b9c0cc;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+a { color: var(--accent); }
+.top, main, footer { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+.top { padding-top: 20px; }
+.brand { font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 600; }
+h1 { font-size: 26px; margin: 4px 0 6px; }
+.sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.months { display: flex; align-items: center; justify-content: space-between; max-width: 360px; margin: 0 0 12px; }
+.nav { padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+  text-decoration: none; color: var(--text); font-size: 14px; }
+.nav.here { color: var(--muted); }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
+.f { font: inherit; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.f[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.f.cat[aria-pressed="false"] { opacity: .45; }
+.sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.c-us-fed { --c: var(--c-us-fed); } .c-us-data { --c: var(--c-us-data); } .c-tw-cbc { --c: var(--c-tw-cbc); }
+.c-tw-futures { --c: var(--c-tw-futures); } .c-tw-holiday { --c: var(--c-tw-holiday); } .c-tw-rule { --c: var(--c-tw-rule); }
+.dot { background: var(--c); }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* 月曆 */
+.cal { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--card);
+  border: 1px solid var(--line); border-radius: 10px; overflow: visible; }
+.cal th { font-size: 13px; font-weight: 600; color: var(--muted); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.cal th.wkend { color: var(--muted); }
+.cal td { vertical-align: top; height: 104px; padding: 4px; border: 1px solid var(--line); }
+.cal td.other { background: var(--other); }
+.cal td.wkend:not(.other) { background: color-mix(in srgb, var(--other) 60%, var(--card)); }
+.cal td.today { background: var(--today); }
+.dnum { display: block; font-size: 13px; color: var(--muted); margin: 0 2px 2px; }
+.today .dnum { color: var(--text); font-weight: 700; }
+.chips { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.ev { position: relative; }
+.chip { width: 100%; text-align: left; font: inherit; font-size: 12px; line-height: 1.3; padding: 3px 6px;
+  border-radius: 5px; cursor: pointer; border: 1px solid var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--card)); color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip.imp-high { background: var(--c); color: #fff; font-weight: 600; }
+.chip.imp-low { border-color: transparent; }
+.chip.tentative { border-style: dashed; }
+.chip.imp-high.tentative { background: color-mix(in srgb, var(--c) 72%, var(--card)); border-color: var(--text); }
+.ct { font-variant-numeric: tabular-nums; margin-right: 4px; opacity: .85; font-weight: 400; }
+
+/* tooltip：hover、鍵盤 focus、點擊（aria-expanded）都會顯示 */
+.tip { display: none; position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: 260px;
+  background: var(--tip-bg); color: var(--tip-text); border-radius: 8px; padding: 10px 12px; font-size: 13px;
+  box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.tip.right { left: auto; right: 0; }
+.tip.above { top: auto; bottom: calc(100% + 4px); }
+.ev:hover > .tip, .ev:focus-within > .tip, .chip[aria-expanded="true"] + .tip { display: block; }
+.ev .tip::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; height: 8px; }  /* 滑鼠移到 tooltip 時不中斷 */
+.ev .tip.above::before { top: auto; bottom: -8px; }
+.t-title { display: block; font-size: 14px; margin-bottom: 2px; }
+.t-when { display: block; color: var(--tip-muted); font-variant-numeric: tabular-nums; margin-bottom: 6px; }
+.t-desc { display: block; }
+.tent { margin: 6px 0 0; color: #ffd27a; font-size: 12px; }
+.t-src { display: inline-block; margin-top: 8px; color: #9cc0ff; font-size: 12px; }
+
+/* 手機：清單 */
+.list-view { display: none; }
+.agenda { list-style: none; margin: 0; padding: 0; }
+.aday { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.aday.today { border-color: var(--accent); }
+.aday h3 { margin: 0 0 6px; font-size: 15px; }
+.aday ul { list-style: none; margin: 0; padding: 0; }
+.aday li { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.aday li:first-child { border-top: 0; }
+.aday .dot { margin-top: 6px; }
+.aday .t-when { color: var(--muted); margin-bottom: 2px; }
+.aday .tent { color: #b7791f; }
+.aday .t-src { color: var(--accent); margin-top: 4px; }
+.empty { color: var(--muted); }
+.hidden { display: none !important; }
+
+@media (max-width: 760px) {
+  .grid-view { display: none; }
+  .list-view { display: block; }
+  h1 { font-size: 22px; }
+}
+
+.note { color: var(--muted); font-size: 13px; }
+footer { padding-top: 20px; padding-bottom: 40px; color: var(--muted); font-size: 13px; }
+footer h2 { font-size: 14px; margin: 0 0 4px; color: var(--text); }
+.sources { margin: 0 0 10px; padding-left: 18px; }
+.disc { margin: 0 0 4px; }
+.upd { margin: 0; }

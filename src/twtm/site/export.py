@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .. import utc_now_iso
 from . import analysis as A
+from .calendar import build as build_calendar
 from .chips import market_chips
 
 log = logging.getLogger(__name__)
@@ -36,6 +37,11 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
     if out.exists():
         shutil.rmtree(out / "data", ignore_errors=True)
     shutil.copytree(WEB_DIR, out, dirs_exist_ok=True)
+    try:
+        cal = build_calendar(out)
+        log.info("財經行事曆：%d 個月份", len(cal["months"]))
+    except Exception as e:  # noqa: BLE001 - 公開頁失敗不影響私人頁
+        log.warning("財經行事曆無法產生：%s", e)
 
     indices = {}
     for sym in INDEX_SYMBOLS:

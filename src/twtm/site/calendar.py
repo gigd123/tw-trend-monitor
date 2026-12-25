@@ -1,0 +1,325 @@
+"""財經行事曆（對外公開頁）。
+
+資料：web/calendar/events.json（人工維護，只收官方來源的日期）。
+輸出：<out>/calendar/index.html（本月）與 <out>/calendar/YYYY-MM/index.html（每月一頁，利於搜尋），
+以及根目錄 robots.txt、sitemap.xml。
+
+公開頁只引用 /calendar/ 底下的檔案（calendar.css、calendar.js），不讀 /data/ 或私人頁面的任何資源；
+Cloudflare Access 只需對 /calendar/*、/robots.txt、/sitemap.xml 設定 Bypass。
+
+時間：事件存原始時區（timeLocal＋timeZone），建置時用 zoneinfo 換算成台北時間（夏令時間由 tz 資料庫處理），
+月曆依「台北日期」擺放（例如美東 14:00 的 FOMC 會落在台北隔天 03:00）。
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import os
+import shutil
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+WEB_CAL = Path(__file__).resolve().parents[3] / "web" / "calendar"
+TPE = ZoneInfo("Asia/Taipei")
+SITE_NAME = "台股財經行事曆"
+DEFAULT_SITE_URL = "https://tw-trend-monitor.pages.dev"
+
+# 類別：顯示名稱、地區（篩選用）
+CATEGORIES = {
+    "us-fed": ("美國央行", "us"),
+    "us-data": ("美國數據", "us"),
+    "tw-cbc": ("台灣央行", "tw"),
+    "tw-futures": ("台指期結算", "tw"),
+    "tw-holiday": ("台股開休市", "tw"),
+    "tw-rule": ("台股制度", "tw"),
+}
+REGIONS = {"us": "美國", "tw": "台灣"}
+IMPORTANCE = ("high", "medium", "low")
+STATUS = ("confirmed", "tentative")
+TZ_NAMES = {"America/New_York": "美東", "Asia/Taipei": "台北", "Europe/Berlin": "歐洲中部", "Asia/Tokyo": "東京"}
+WEEKDAYS = "一二三四五六日"
+REQUIRED = ("id", "date", "category", "title", "shortLabel", "description", "importance", "sourceName",
+            "sourceUrl", "status")
+
+
+class EventError(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Event:
+    raw: dict
+    tpe_date: date            # 台北日期（月曆擺放位置）
+    tpe_time: str | None      # 台北時間 HH:MM；沒有時間的事件為 None
+    orig_date: date
+    orig_time: str | None
+    tz: str
+
+    @property
+    def id(self) -> str:
+        return self.raw["id"]
+
+    @property
+    def category(self) -> str:
+        return self.raw["category"]
+
+    @property
+    def region(self) -> str:
+        return CATEGORIES[self.category][1]
+
+
+def to_taipei(d: date, time_local: str | None, tz: str) -> tuple[date, str | None]:
+    if not time_local:
+        return d, None
+    h, m = (int(x) for x in time_local.split(":"))
+    local = datetime(d.year, d.month, d.day, h, m, tzinfo=ZoneInfo(tz))
+    t = local.astimezone(TPE)
+    return t.date(), t.strftime("%H:%M")
+
+
+def load_events(path: Path | None = None) -> tuple[str, list[Event]]:
+    data = json.loads((path or WEB_CAL / "events.json").read_text(encoding="utf-8"))
+    out, seen = [], set()
+    for e in data["events"]:
+        if missing := [k for k in REQUIRED if not e.get(k)]:
+            raise EventError(f"{e.get('id', '?')} 缺欄位 {missing}")
+        if e["id"] in seen:
+            raise EventError(f"重複的 id：{e['id']}")
+        seen.add(e["id"])
+        if e["category"] not in CATEGORIES:
+            raise EventError(f"{e['id']} 類別不明：{e['category']}")
+        if e["importance"] not in IMPORTANCE or e["status"] not in STATUS:
+            raise EventError(f"{e['id']} importance／status 不正確")
+        if not e["sourceUrl"].startswith("https://"):
+            raise EventError(f"{e['id']} 來源網址必須是 https")
+        tz = e.get("timeZone") or "Asia/Taipei"
+        d = date.fromisoformat(e["date"])
+        td, tt = to_taipei(d, e.get("timeLocal"), tz)
+        out.append(Event(e, td, tt, d, e.get("timeLocal"), tz))
+    out.sort(key=lambda x: (x.tpe_date, x.tpe_time or "", IMPORTANCE.index(x.raw["importance"]), x.id))
+    return data.get("updated", ""), out
+
+
+# ---------------- HTML ----------------
+
+def _e(s) -> str:
+    return html.escape(str(s), quote=True)
+
+
+def _md(d: date) -> str:
+    return f"{d.month}/{d.day}（{WEEKDAYS[d.weekday()]}）"
+
+
+def when_text(ev: Event) -> str:
+    """tooltip 的時間行：台北時間＋原始時區時間。"""
+    if not ev.tpe_time:
+        return f"{_md(ev.tpe_date)}，全日"
+    if ev.tz == "Asia/Taipei":
+        return f"台北 {_md(ev.tpe_date)} {ev.tpe_time}"
+    name = TZ_NAMES.get(ev.tz, ev.tz)
+    return f"台北 {_md(ev.tpe_date)} {ev.tpe_time}（{name} {_md(ev.orig_date)} {ev.orig_time}）"
+
+
+def _detail(ev: Event) -> str:
+    r = ev.raw
+    tent = '<p class="tent">預計日期，以官方公告為準</p>' if r["status"] == "tentative" else ""
+    return (f'<strong class="t-title">{_e(r["title"])}</strong>'
+            f'<span class="t-when">{_e(when_text(ev))}</span>'
+            f'<span class="t-desc">{_e(r["description"])}</span>{tent}'
+            f'<a class="t-src" href="{_e(r["sourceUrl"])}" target="_blank" rel="noopener">資料來源：{_e(r["sourceName"])}</a>')
+
+
+def _chip(ev: Event, uid: str) -> str:
+    r = ev.raw
+    cls = f'chip c-{ev.category} imp-{r["importance"]}' + (" tentative" if r["status"] == "tentative" else "")
+    time = f'<span class="ct">{ev.tpe_time}</span>' if ev.tpe_time else ""
+    return (f'<li class="ev" data-cat="{ev.category}" data-region="{ev.region}">'
+            f'<button type="button" class="{cls}" aria-describedby="{uid}" aria-expanded="false">'
+            f'{time}{_e(r["shortLabel"])}</button>'
+            f'<div class="tip" role="tooltip" id="{uid}">{_detail(ev)}</div></li>')
+
+
+def month_grid(y: int, m: int, events: list[Event], today: date) -> str:
+    first = date(y, m, 1)
+    start = first - timedelta(days=(first.weekday() + 1) % 7)   # 週日起始
+    by_day: dict[date, list[Event]] = {}
+    for ev in events:
+        by_day.setdefault(ev.tpe_date, []).append(ev)
+    rows, d = [], start
+    while True:
+        cells = []
+        for _ in range(7):
+            cls = ["day"]
+            if d.month != m:
+                cls.append("other")
+            if d.weekday() >= 5:
+                cls.append("wkend")
+            if d == today:
+                cls.append("today")
+            evs = by_day.get(d, []) if d.month == m else []
+            chips = "".join(_chip(ev, f"tip-{ev.id}") for ev in evs)
+            label = f"{d.month} 月 {d.day} 日" + ("（今天）" if d == today else "")
+            cells.append(f'<td class="{" ".join(cls)}"><span class="dnum" aria-label="{label}">{d.day}</span>'
+                         + (f'<ul class="chips">{chips}</ul>' if chips else "") + "</td>")
+            d += timedelta(days=1)
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+        if d.month != m and d > first:
+            break
+    head = "".join(f'<th scope="col"{" class=wkend" if w in "六日" else ""}>{w}</th>' for w in "日一二三四五六")
+    return (f'<table class="cal" aria-label="{y} 年 {m} 月月曆"><thead><tr>{head}</tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>')
+
+
+def agenda(events: list[Event], today: date) -> str:
+    """手機版：依日期排列的清單，詳細資訊直接展開。"""
+    if not events:
+        return '<p class="empty">這個月份的事件尚未整理。</p>'
+    by_day: dict[date, list[Event]] = {}
+    for ev in events:
+        by_day.setdefault(ev.tpe_date, []).append(ev)
+    out = []
+    for d, evs in by_day.items():
+        items = "".join(
+            f'<li class="ev" data-cat="{ev.category}" data-region="{ev.region}">'
+            f'<span class="dot c-{ev.category}" aria-hidden="true"></span><div>{_detail(ev)}</div></li>' for ev in evs)
+        out.append(f'<li class="aday{" today" if d == today else ""}"><h3>{_md(d)}{"・今天" if d == today else ""}</h3>'
+                   f'<ul>{items}</ul></li>')
+    return f'<ol class="agenda">{"".join(out)}</ol>'
+
+
+def _jsonld(events: list[Event], page_url: str) -> str:
+    items = []
+    for ev in events:
+        r = ev.raw
+        start = (datetime.combine(ev.tpe_date, datetime.strptime(ev.tpe_time, "%H:%M").time(), TPE).isoformat()
+                 if ev.tpe_time else ev.tpe_date.isoformat())
+        items.append({
+            "@type": "Event", "name": r["title"], "startDate": start, "description": r["description"],
+            "eventStatus": "https://schema.org/EventScheduled",
+            "eventAttendanceMode": "https://schema.org/OnlineEventAttendanceMode",
+            "location": {"@type": "VirtualLocation", "url": r["sourceUrl"]},
+            "organizer": {"@type": "Organization", "name": r["sourceName"], "url": r["sourceUrl"]},
+        })
+    doc = {"@context": "https://schema.org", "@type": "ItemList", "url": page_url,
+           "itemListElement": [{"@type": "ListItem", "position": i + 1, "item": it} for i, it in enumerate(items)]}
+    return json.dumps(doc, ensure_ascii=False).replace("</", "<\\/")
+
+
+def _short_labels(events: list[Event]) -> str:
+    seen = []
+    for key in ("FOMC", "美 CPI", "非農", "央行", "結算", "休市"):
+        if any(ev.raw["shortLabel"] == key for ev in events):
+            seen.append({"美 CPI": "CPI", "央行": "台灣央行", "結算": "台指期結算日", "休市": "台股休市"}.get(key, key))
+    return "、".join(seen[:4]) or "重要財經事件"
+
+
+def render_month(y: int, m: int, events: list[Event], *, today: date, months: list[str], updated: str,
+                 site_url: str, is_index: bool) -> str:
+    key = f"{y}-{m:02d}"
+    month_events = [ev for ev in events if (ev.tpe_date.year, ev.tpe_date.month) == (y, m)]
+    path = "/calendar/" if is_index else f"/calendar/{key}/"
+    url = site_url.rstrip("/") + path
+    title = f"{y} 年 {m} 月財經行事曆｜{_short_labels(month_events)}｜台北時間"
+    desc = (f"{y} 年 {m} 月影響台股與國際股市的重要日期：FOMC 利率決策、美國 CPI 與非農就業、"
+            "台灣央行理監事會、台指期結算日、台股休市日。時間皆換算為台北時間，附官方來源。")
+    i = months.index(key) if key in months else -1
+    prev_k = months[i - 1] if i > 0 else None
+    next_k = months[i + 1] if 0 <= i < len(months) - 1 else None
+    cur_k = f"{today.year}-{today.month:02d}"
+    nav = "".join([
+        f'<a class="nav" href="/calendar/{prev_k}/" rel="prev">‹ {int(prev_k[5:])} 月</a>' if prev_k else "<span></span>",
+        f'<a class="nav cur" href="/calendar/">本月</a>' if key != cur_k else '<span class="nav here">本月</span>',
+        f'<a class="nav" href="/calendar/{next_k}/" rel="next">{int(next_k[5:])} 月 ›</a>' if next_k else "<span></span>",
+    ])
+    filters = ('<div class="filters" role="group" aria-label="篩選">'
+               + '<button type="button" class="f on" data-region="all" aria-pressed="true">全部</button>'
+               + "".join(f'<button type="button" class="f" data-region="{k}" aria-pressed="false">{v}</button>'
+                         for k, v in REGIONS.items())
+               + '<span class="sep" aria-hidden="true"></span>'
+               + "".join(f'<button type="button" class="f cat" data-cat="{k}" aria-pressed="true">'
+                         f'<span class="dot c-{k}" aria-hidden="true"></span>{v}</button>'
+                         for k, (v, _) in CATEGORIES.items())
+               + "</div>")
+    sources = sorted({(ev.raw["sourceName"].split("（")[0], ev.raw["sourceUrl"]) for ev in month_events})
+    src_html = "".join(f'<li><a href="{_e(u)}" target="_blank" rel="noopener">{_e(n)}</a></li>' for n, u in sources)
+    has_tent = any(ev.raw["status"] == "tentative" for ev in month_events)
+    return f"""<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_e(title)}</title>
+<meta name="description" content="{_e(desc)}">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="{_e(url)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{_e(title)}">
+<meta property="og:description" content="{_e(desc)}">
+<meta property="og:url" content="{_e(url)}">
+<meta property="og:site_name" content="{_e(SITE_NAME)}">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14171c" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/calendar/calendar.css">
+<script type="application/ld+json">{_jsonld(month_events, url)}</script>
+</head>
+<body data-month="{key}" data-months="{_e(",".join(months))}"{' data-index="1"' if is_index else ""}>
+<header class="top">
+  <a class="brand" href="/calendar/">{_e(SITE_NAME)}</a>
+  <h1>{y} 年 {m} 月財經行事曆</h1>
+  <p class="sub">影響台股與國際股市的重要日期。所有時間皆為<strong>台北時間（UTC+8）</strong>，詳細資訊中附原始時區時間與官方來源。</p>
+  <nav class="months" aria-label="切換月份">{nav}</nav>
+  {filters}
+</header>
+<main>
+  <section class="grid-view" aria-label="月曆">{month_grid(y, m, month_events, today)}</section>
+  <section class="list-view" aria-label="事件清單">{agenda(month_events, today)}</section>
+  {'<p class="note">虛線框的事件為預計日期（依官方規則推算），以官方公告為準。</p>' if has_tent else ""}
+</main>
+<footer>
+  <h2>資料來源</h2>
+  <ul class="sources">{src_html or "<li>—</li>"}</ul>
+  <p class="disc">本頁日期整理自各官方機構公告，僅供參考，實際以官方公布為準。本站不提供任何投資建議。</p>
+  <p class="upd">資料整理日期：{_e(updated)}</p>
+</footer>
+<script src="/calendar/calendar.js" defer></script>
+</body>
+</html>
+"""
+
+
+def site_url() -> str:
+    return os.environ.get("TWTM_SITE_URL", DEFAULT_SITE_URL).rstrip("/")
+
+
+def build(out: Path, today: date | None = None, base_url: str | None = None) -> dict:
+    """產生公開行事曆；回傳產生的月份。out 是網站根目錄（site/）。"""
+    out = Path(out)
+    today = today or datetime.now(TPE).date()
+    base = (base_url or site_url()).rstrip("/")
+    updated, events = load_events()
+    cal = out / "calendar"
+    cal.mkdir(parents=True, exist_ok=True)
+    for name in ("calendar.css", "calendar.js", "events.json"):
+        shutil.copyfile(WEB_CAL / name, cal / name)
+    cur = (today.year, today.month)
+    nxt = (today.year + (today.month == 12), today.month % 12 + 1)
+    keys = {(ev.tpe_date.year, ev.tpe_date.month) for ev in events} | {cur, nxt}
+    months = [f"{y}-{m:02d}" for y, m in sorted(keys)]
+    for y, m in sorted(keys):
+        page = render_month(y, m, events, today=today, months=months, updated=updated, site_url=base, is_index=False)
+        (cal / f"{y}-{m:02d}").mkdir(exist_ok=True)
+        (cal / f"{y}-{m:02d}" / "index.html").write_text(page, encoding="utf-8")
+    (cal / "index.html").write_text(
+        render_month(*cur, events, today=today, months=months, updated=updated, site_url=base, is_index=True),
+        encoding="utf-8")
+    (out / "robots.txt").write_text(
+        f"User-agent: *\nAllow: /calendar/\nDisallow: /\n\nSitemap: {base}/sitemap.xml\n", encoding="utf-8")
+    urls = [f"{base}/calendar/"] + [f"{base}/calendar/{k}/" for k in months]
+    (out / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + "".join(f"  <url><loc>{_e(u)}</loc><lastmod>{_e(updated)}</lastmod></url>\n" for u in urls)
+        + "</urlset>\n", encoding="utf-8")
+    return {"months": months, "events": len(events)}
