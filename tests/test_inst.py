@@ -97,3 +97,31 @@ def test_inst_rankings_windows_and_sides():
     assert all(x["symbol"] != "0050" for w in r["windows"] for k in ("foreign", "trust")
                for side in ("buy", "sell") for x in w[k][side])
     assert w5["foreign"]["buy"][0]["chg"] == pytest.approx(0.1)
+
+
+def test_inst_rankings_both_same_direction():
+    from twtm.site.export import inst_rankings
+    conn = db.connect(":memory:")
+    days = [d.strftime("%Y-%m-%d") for d in pd.bdate_range("2026-11-02", periods=20)]
+    # (外資, 投信)：1101 兩者都買、1102 兩者都賣、1103 外資買投信賣、1104 兩者都買但只有後 5 天投信才買
+    flows = {"1101": (1000, 500), "1102": (-2000, -1000), "1103": (3000, -100), "1104": (100, 0)}
+    for i, d in enumerate(days):
+        for sym, (f, t) in flows.items():
+            if sym == "1104" and i >= 15:
+                t = 50
+            conn.execute("INSERT INTO inst_stock VALUES (?, ?, ?, ?, 0, 0, 'twse', 't')", (sym, d, f, t))
+            conn.execute("INSERT INTO price_daily(symbol, trade_date, open, high, low, close, volume, turnover, source, fetched_at) "
+                         "VALUES (?, ?, 10, 10, 10, 10, 100000, 1e6, 'twse', 't')", (sym, d))
+    a = lambda s: {"symbol": s, "name": s, "industry": "X", "size": "小型", "close": 10,  # noqa: E731
+                   "chart": {"t": days, "c": [10.0] * 20},
+                   "trend": {k: {"label": "偏多"} for k in ("short", "mid", "long")}}
+    r = inst_rankings(conn, days[-1], {s: a(s) for s in flows})
+    w20 = r["windows"][2]["both"]
+    assert [x["symbol"] for x in w20["buy"]] == ["1101", "1104"]
+    assert [x["symbol"] for x in w20["sell"]] == ["1102"]
+    assert (w20["count_buy"], w20["count_sell"]) == (2, 1)
+    b = w20["buy"][0]
+    assert b["amt_e"] == round(20 * 1500 * 10 / 1e8, 2) and b["foreign_e"] == round(20 * 1000 * 10 / 1e8, 2)
+    assert b["buy_days"] == 20 and (b["foreign_days"], b["trust_days"]) == (20, 20)
+    assert w20["buy"][1]["buy_days"] == 5 and w20["buy"][1]["trust_days"] == 5
+    assert w20["sell"][0]["sell_days"] == 20 and w20["sell"][0]["lots"] == -60

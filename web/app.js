@@ -303,7 +303,8 @@ function renderInst() {
   const d = instData;
   if (!d || !d.windows || !d.windows.length) { $("#inst").innerHTML = `<p class="warnbox">尚無個股法人資料。執行 <code>twtm stocks inst</code>（每日更新已包含）後重新產生網站。</p>`; return; }
   if (instSel.w >= d.windows.length) instSel.w = 0;
-  const w = d.windows[instSel.w], blk = w[instSel.who];
+  if (!d.windows[instSel.w][instSel.who]) instSel.who = "foreign";
+  const w = d.windows[instSel.w], blk = w[instSel.who], isBoth = instSel.who === "both";
   const tl = (t) => ["short", "mid"].map((k) => `<span class="chip ${trendCls(t[k])}" style="padding:1px 7px">${esc(t[k])}</span>`).join(" ");
   const table = (items, side) => {
     const counts = sectorCounts(items);
@@ -319,15 +320,35 @@ function renderInst() {
         <td>${tl(x.trend)}</td></tr>`).join("") || `<tr><td colspan="9" class="muted">無</td></tr>`}</tbody>
     </table></div>${items.length ? sectorNote(items, false) : ""}`;
   };
+  const tableBoth = (items, side) => {
+    const counts = sectorCounts(items), word = side === "buy" ? "買超" : "賣超";
+    return `<div class="table-wrap"><table>
+      <thead><tr><th>個股</th><th>合計${word}</th><th>外資</th><th>投信</th><th>同步${word}天數</th><th>外資／投信${word}天數</th><th>區間漲跌</th><th>規模</th><th>產業</th><th>占成交量</th><th>短／中</th></tr></thead>
+      <tbody>${items.map((x) => `<tr class="link" data-code="${esc(x.symbol)}">
+        <td><b>${esc(x.symbol)}</b> ${esc(x.name)}</td>
+        <td class="${cls(x.amt_e)}">${amt(x.amt_e)}</td>
+        <td class="${cls(x.foreign_e)}">${amt(x.foreign_e)}</td><td class="${cls(x.trust_e)}">${amt(x.trust_e)}</td>
+        <td>${side === "buy" ? x.buy_days : x.sell_days} / ${w.days}</td>
+        <td>${x.foreign_days}／${x.trust_days}</td>
+        <td class="${cls(x.chg)}">${pct(x.chg)}</td><td>${sizeTag(x)}</td>
+        <td>${esc(x.industry || "—")}${sectorTag(x, counts)}</td>
+        <td>${x.vol_share == null ? "—" : pct(x.vol_share, 1).replace("+", "")}</td>
+        <td>${tl(x.trend)}</td></tr>`).join("") || `<tr><td colspan="11" class="muted">無</td></tr>`}</tbody>
+    </table></div>${items.length ? sectorNote(items, false) : ""}`;
+  };
+  const tbl = isBoth ? tableBoth : table;
+  const summary = isBoth
+    ? `外資與投信區間累計同為買超 ${blk.count_buy} 檔、同為賣超 ${blk.count_sell} 檔（上市櫃普通股）`
+    : `${esc(blk.name)}在上市櫃普通股合計 <span class="${cls(blk.total_e)}">${amt(blk.total_e)}</span>`;
   $("#inst").innerHTML = `
   <div class="card">
     <div class="ranges" id="instw">${d.windows.map((x, i) => `<button data-w="${i}" class="${i === instSel.w ? "on" : ""}">${esc(x.label)}</button>`).join("")}</div>
-    <div class="ranges" id="instwho">${[["foreign", "外資"], ["trust", "投信"]].map(([k, n]) => `<button data-who="${k}" class="${k === instSel.who ? "on" : ""}">${n}</button>`).join("")}</div>
-    <p class="small muted">${esc(w.start)} ～ ${esc(w.end)}（${w.days} 個交易日）・${esc(blk.name)}在上市櫃普通股合計 <span class="${cls(blk.total_e)}">${amt(blk.total_e)}</span></p>
+    <div class="ranges" id="instwho">${[["foreign", "外資"], ["trust", "投信"], ["both", "外資＋投信"]].filter(([k]) => w[k]).map(([k, n]) => `<button data-who="${k}" class="${k === instSel.who ? "on" : ""}">${n}</button>`).join("")}</div>
+    <p class="small muted">${esc(w.start)} ～ ${esc(w.end)}（${w.days} 個交易日）・${summary}</p>
   </div>
-  <div class="card" style="margin-top:12px"><h3>${esc(blk.name)}買超前 ${blk.buy.length} 名</h3>${table(blk.buy, "buy")}</div>
-  <div class="card" style="margin-top:12px"><h3>${esc(blk.name)}賣超前 ${blk.sell.length} 名</h3>${table(blk.sell, "sell")}</div>
-  <p class="small muted">金額以每日買賣超股數 × 當日收盤估算；外資含外資自營商。占成交量＝區間淨買賣超股數 ÷ 區間成交股數。區間漲跌為區間第一天前一日收盤到最新收盤（還原權息）。
+  <div class="card" style="margin-top:12px"><h3>${isBoth ? "外資、投信同步買超" : esc(blk.name) + "買超"}前 ${blk.buy.length} 名</h3>${tbl(blk.buy, "buy")}</div>
+  <div class="card" style="margin-top:12px"><h3>${isBoth ? "外資、投信同步賣超" : esc(blk.name) + "賣超"}前 ${blk.sell.length} 名</h3>${tbl(blk.sell, "sell")}</div>
+  <p class="small muted">金額以每日買賣超股數 × 當日收盤估算；外資含外資自營商。占成交量＝區間淨買賣超股數 ÷ 區間成交股數。${isBoth ? "「外資＋投信」只列兩者區間累計同為買超（或同為賣超）的個股，依合計金額排序；同步天數＝同一天兩者都買超（或都賣超）的天數。" : ""}區間漲跌為區間第一天前一日收盤到最新收盤（還原權息）。
   法人買賣超是籌碼面參考，尚未回測驗證；外資常因指數調整、匯率、避險而大量進出，單一區間的買賣超不代表後續漲跌。點選個股查看完整分析。</p>`;
 }
 $("#inst").addEventListener("click", (e) => {
