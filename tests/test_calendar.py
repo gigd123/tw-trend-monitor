@@ -91,3 +91,14 @@ def test_month_grid_covers_whole_month():
 def test_private_index_is_noindex():
     text = (cal.WEB_CAL.parent / "index.html").read_text(encoding="utf-8")
     assert '<meta name="robots" content="noindex, nofollow">' in text
+
+
+def test_new_categories_present_and_times():
+    evs = _events()
+    tsmc = evs["2027-01-tsmc"]
+    assert tsmc.category == "tw-company" and tsmc.tpe_time == "14:00" and tsmc.tpe_date == date(2027, 1, 14)
+    assert evs["2027-01-us-pce"].tpe_date == date(2027, 1, 28) and evs["2027-01-us-pce"].tpe_time == "21:30"
+    assert evs["2027-01-tw-gdp"].raw["date"] == "2027-01-29"
+    assert evs["2027-02-ecb"].category == "intl-cb" and evs["2027-02-ecb"].tpe_time is None
+    cats = {e.category for e in evs.values()}
+    assert {"intl-cb", "tw-data", "tw-company"} <= cats

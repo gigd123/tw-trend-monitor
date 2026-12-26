@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-25",
+ "updated": "2026-12-26",
  "events": [
   {
    "id": "2026-12-us-nfp",
@@ -16,6 +16,20 @@
    "status": "confirmed"
   },
   {
+   "id": "2026-12-tw-cpi",
+   "date": "2026-12-08",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2026 年 11 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2026 年 11 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2026-12-fomc",
    "date": "2026-12-09",
    "timeLocal": "14:00",
@@ -27,6 +41,20 @@
    "importance": "high",
    "sourceName": "Federal Reserve（FOMC 會議日程）",
    "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2026-12-tw-export",
+   "date": "2026-12-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2026 年 11 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2026 年 11 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -86,6 +114,48 @@
    "status": "confirmed"
   },
   {
+   "id": "2026-12-tw-orders",
+   "date": "2026-12-22",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2026 年 11 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2026 年 11 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2026-12-us-gdp",
+   "date": "2026-12-23",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 確報（2026 年第 3 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2026 年第 3 季 國內生產毛額確報值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2026-12-us-pce",
+   "date": "2026-12-23",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2026 年 11 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2026 年 11 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
    "id": "2026-12-25-tw-holiday",
    "date": "2026-12-25",
    "category": "tw-holiday",
@@ -142,6 +212,34 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-01-tw-cpi",
+   "date": "2027-01-08",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2026 年 12 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2026 年 12 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-01-tw-export",
+   "date": "2027-01-08",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2026 年 12 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2026 年 12 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-01-tw-revenue",
    "date": "2027-01-10",
    "category": "tw-rule",
@@ -170,6 +268,20 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-01-tsmc",
+   "date": "2027-01-14",
+   "timeLocal": "14:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-company",
+   "title": "台積電法說會（2026 年第 4 季）",
+   "shortLabel": "台積電法說",
+   "description": "台積電公布 2026 年第 4 季財務報告及 2027 年第 1 季業績展望（台北文華東方酒店）。",
+   "importance": "high",
+   "sourceName": "公開資訊觀測站（法人說明會）",
+   "sourceUrl": "https://mopsov.twse.com.tw/mops/web/t100sb02_1",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-01-tw-settle",
    "date": "2027-01-20",
    "timeLocal": "13:30",
@@ -184,6 +296,32 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-01-tw-orders",
+   "date": "2027-01-20",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2026 年 12 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2026 年 12 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-01-boj",
+   "date": "2027-01-22",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（1/21–22）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。同時公布經濟物價展望報告。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-01-fomc",
    "date": "2027-01-27",
    "timeLocal": "14:00",
@@ -195,6 +333,48 @@
    "importance": "high",
    "sourceName": "Federal Reserve（FOMC 會議日程）",
    "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-01-us-gdp",
+   "date": "2027-01-28",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 初估（2026 年第 4 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2026 年第 4 季 國內生產毛額初估值。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-01-us-pce",
+   "date": "2027-01-28",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2026 年 12 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2026 年 12 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-01-tw-gdp",
+   "date": "2027-01-29",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 GDP 概估（2026 年第 4 季）",
+   "shortLabel": "台 GDP",
+   "description": "主計總處公布 2026 年第 4 季 國民所得概估統計（經濟成長率）。",
+   "importance": "high",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -251,6 +431,18 @@
    "sourceUrl": "https://www.twse.com.tw/zh/trading/holiday.html",
    "timeLocal": null,
    "timeZone": "Asia/Taipei",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-02-ecb",
+   "date": "2027-02-04",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
    "status": "confirmed"
   },
   {
@@ -366,6 +558,34 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-02-tw-cpi",
+   "date": "2027-02-12",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 1 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 1 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-02-tw-export",
+   "date": "2027-02-16",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 1 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 1 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-02-tw-settle",
    "date": "2027-02-17",
    "timeLocal": "13:30",
@@ -378,6 +598,48 @@
    "sourceUrl": "https://www.taifex.com.tw/cht/index",
    "status": "tentative",
    "timeZone": "Asia/Taipei"
+  },
+  {
+   "id": "2027-02-tw-orders",
+   "date": "2027-02-24",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 1 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 1 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-02-us-gdp",
+   "date": "2027-02-25",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 修正（2026 年第 4 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2026 年第 4 季 國內生產毛額修正值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-02-us-pce",
+   "date": "2027-02-25",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 1 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 1 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
   },
   {
    "id": "2027-03-01-tw-holiday",
@@ -405,6 +667,34 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-03-tw-cpi",
+   "date": "2027-03-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 2 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 2 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-03-tw-export",
+   "date": "2027-03-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 2 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 2 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -436,20 +726,6 @@
    "status": "confirmed"
   },
   {
-   "id": "2027-03-fomc",
-   "date": "2027-03-17",
-   "timeLocal": "14:00",
-   "timeZone": "America/New_York",
-   "category": "us-fed",
-   "title": "FOMC 利率決策",
-   "shortLabel": "FOMC",
-   "description": "聯準會公布利率決策與聲明，主席於會後記者會說明。本次會議同時公布經濟預測摘要（點陣圖）。",
-   "importance": "high",
-   "sourceName": "Federal Reserve（FOMC 會議日程）",
-   "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
-   "status": "confirmed"
-  },
-  {
    "id": "2027-03-tw-settle",
    "date": "2027-03-17",
    "timeLocal": "13:30",
@@ -464,6 +740,44 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-03-fomc",
+   "date": "2027-03-17",
+   "timeLocal": "14:00",
+   "timeZone": "America/New_York",
+   "category": "us-fed",
+   "title": "FOMC 利率決策",
+   "shortLabel": "FOMC",
+   "description": "聯準會公布利率決策與聲明，主席於會後記者會說明。本次會議同時公布經濟預測摘要（點陣圖）。",
+   "importance": "high",
+   "sourceName": "Federal Reserve（FOMC 會議日程）",
+   "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-03-boj",
+   "date": "2027-03-18",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（3/17–18）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-03-ecb",
+   "date": "2027-03-18",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-03-tw-cbc",
    "date": "2027-03-18",
    "category": "tw-cbc",
@@ -475,6 +789,48 @@
    "sourceUrl": "https://www.cbc.gov.tw/tw/cp-302-197354-6795d-1.html",
    "timeLocal": null,
    "timeZone": "Asia/Taipei",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-03-tw-orders",
+   "date": "2027-03-23",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 2 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 2 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-03-us-gdp",
+   "date": "2027-03-31",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 確報（2026 年第 4 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2026 年第 4 季 國內生產毛額確報值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-03-us-pce",
+   "date": "2027-03-31",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 2 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 2 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
    "status": "confirmed"
   },
   {
@@ -520,6 +876,34 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-04-tw-cpi",
+   "date": "2027-04-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 3 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 3 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-04-tw-export",
+   "date": "2027-04-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 3 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 3 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-04-tw-revenue",
    "date": "2027-04-10",
    "category": "tw-rule",
@@ -548,6 +932,20 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-04-tw-orders",
+   "date": "2027-04-20",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 3 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 3 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-04-tw-settle",
    "date": "2027-04-21",
    "timeLocal": "13:30",
@@ -562,6 +960,18 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-04-boj",
+   "date": "2027-04-28",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（4/27–28）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。同時公布經濟物價展望報告。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-04-fomc",
    "date": "2027-04-28",
    "timeLocal": "14:00",
@@ -573,6 +983,60 @@
    "importance": "high",
    "sourceName": "Federal Reserve（FOMC 會議日程）",
    "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-04-ecb",
+   "date": "2027-04-29",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-04-us-gdp",
+   "date": "2027-04-29",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 初估（2027 年第 1 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 1 季 國內生產毛額初估值。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-04-us-pce",
+   "date": "2027-04-29",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 3 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 3 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-04-tw-gdp",
+   "date": "2027-04-29",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 GDP 概估（2027 年第 1 季）",
+   "shortLabel": "台 GDP",
+   "description": "主計總處公布 2027 年第 1 季 國民所得概估統計（經濟成長率）。",
+   "importance": "high",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -601,6 +1065,34 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-05-tw-cpi",
+   "date": "2027-05-07",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 4 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 4 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-05-tw-export",
+   "date": "2027-05-07",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 4 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 4 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -646,6 +1138,48 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-05-tw-orders",
+   "date": "2027-05-20",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 4 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 4 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-05-us-gdp",
+   "date": "2027-05-27",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 修正（2027 年第 1 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 1 季 國內生產毛額修正值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-05-us-pce",
+   "date": "2027-05-27",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 4 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 4 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-06-us-nfp",
    "date": "2027-06-04",
    "timeLocal": "08:30",
@@ -657,6 +1191,34 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-06-tw-cpi",
+   "date": "2027-06-08",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 5 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 5 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-06-tw-export",
+   "date": "2027-06-08",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 5 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 5 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -688,6 +1250,18 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-06-ecb",
+   "date": "2027-06-10",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-06-tw-revenue",
    "date": "2027-06-10",
    "category": "tw-rule",
@@ -713,6 +1287,18 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（CPI 發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/cpi.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-06-boj",
+   "date": "2027-06-11",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（6/10–11）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
    "status": "confirmed"
   },
   {
@@ -744,6 +1330,48 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-06-tw-orders",
+   "date": "2027-06-22",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 5 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 5 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-06-us-gdp",
+   "date": "2027-06-25",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 確報（2027 年第 1 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 1 季 國內生產毛額確報值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-06-us-pce",
+   "date": "2027-06-25",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 5 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 5 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-07-us-nfp",
    "date": "2027-07-02",
    "timeLocal": "08:30",
@@ -755,6 +1383,34 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-07-tw-cpi",
+   "date": "2027-07-07",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 6 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 6 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-07-tw-export",
+   "date": "2027-07-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 6 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 6 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -786,6 +1442,20 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-07-tw-orders",
+   "date": "2027-07-20",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 6 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 6 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-07-tw-settle",
    "date": "2027-07-21",
    "timeLocal": "13:30",
@@ -798,6 +1468,30 @@
    "sourceUrl": "https://www.taifex.com.tw/cht/index",
    "status": "tentative",
    "timeZone": "Asia/Taipei"
+  },
+  {
+   "id": "2027-07-boj",
+   "date": "2027-07-22",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（7/21–22）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。同時公布經濟物價展望報告。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-07-ecb",
+   "date": "2027-07-22",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "status": "confirmed"
   },
   {
    "id": "2027-07-fomc",
@@ -814,6 +1508,48 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-07-us-gdp",
+   "date": "2027-07-29",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 初估（2027 年第 2 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 2 季 國內生產毛額初估值。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-07-us-pce",
+   "date": "2027-07-29",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 6 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 6 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-07-tw-gdp",
+   "date": "2027-07-30",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 GDP 概估（2027 年第 2 季）",
+   "shortLabel": "台 GDP",
+   "description": "主計總處公布 2027 年第 2 季 國民所得概估統計（經濟成長率）。",
+   "importance": "high",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-08-us-nfp",
    "date": "2027-08-06",
    "timeLocal": "08:30",
@@ -825,6 +1561,34 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-08-tw-cpi",
+   "date": "2027-08-06",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 7 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 7 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-08-tw-export",
+   "date": "2027-08-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 7 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 7 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -870,6 +1634,48 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-08-tw-orders",
+   "date": "2027-08-20",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 7 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 7 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-08-us-gdp",
+   "date": "2027-08-25",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 修正（2027 年第 2 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 2 季 國內生產毛額修正值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-08-us-pce",
+   "date": "2027-08-25",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 7 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 7 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-09-us-nfp",
    "date": "2027-09-03",
    "timeLocal": "08:30",
@@ -881,6 +1687,46 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-09-tw-cpi",
+   "date": "2027-09-07",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 8 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 8 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-09-ecb",
+   "date": "2027-09-09",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-09-tw-export",
+   "date": "2027-09-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 8 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 8 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -954,6 +1800,32 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-09-tw-orders",
+   "date": "2027-09-21",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 8 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 8 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-09-boj",
+   "date": "2027-09-22",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（9/21–22）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-09-tw-cbc",
    "date": "2027-09-23",
    "category": "tw-cbc",
@@ -982,6 +1854,48 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-09-us-gdp",
+   "date": "2027-09-30",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 確報（2027 年第 2 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 2 季 國內生產毛額確報值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-09-us-pce",
+   "date": "2027-09-30",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 8 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 8 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-10-tw-cpi",
+   "date": "2027-10-07",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 9 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 9 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-10-us-nfp",
    "date": "2027-10-08",
    "timeLocal": "08:30",
@@ -993,6 +1907,20 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-10-tw-export",
+   "date": "2027-10-08",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 9 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 9 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -1052,6 +1980,20 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-10-tw-orders",
+   "date": "2027-10-20",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 9 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 9 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-10-25-tw-holiday",
    "date": "2027-10-25",
    "category": "tw-holiday",
@@ -1080,6 +2022,72 @@
    "status": "confirmed"
   },
   {
+   "id": "2027-10-ecb",
+   "date": "2027-10-28",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-10-us-gdp",
+   "date": "2027-10-28",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 初估（2027 年第 3 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 3 季 國內生產毛額初估值。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-10-us-pce",
+   "date": "2027-10-28",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 9 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 9 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-10-boj",
+   "date": "2027-10-29",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（10/28–29）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。同時公布經濟物價展望報告。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-10-tw-gdp",
+   "date": "2027-10-29",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 GDP 概估（2027 年第 3 季）",
+   "shortLabel": "台 GDP",
+   "description": "主計總處公布 2027 年第 3 季 國民所得概估統計（經濟成長率）。",
+   "importance": "high",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-11-us-nfp",
    "date": "2027-11-05",
    "timeLocal": "08:30",
@@ -1091,6 +2099,34 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-11-tw-cpi",
+   "date": "2027-11-05",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 10 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 10 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-11-tw-export",
+   "date": "2027-11-09",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 10 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 10 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -1122,20 +2158,6 @@
    "status": "confirmed"
   },
   {
-   "id": "2027-11-fomc",
-   "date": "2027-11-17",
-   "timeLocal": "14:00",
-   "timeZone": "America/New_York",
-   "category": "us-fed",
-   "title": "FOMC 利率決策",
-   "shortLabel": "FOMC",
-   "description": "聯準會公布利率決策與聲明，主席於會後記者會說明。本次會議同時公布經濟預測摘要（點陣圖）。",
-   "importance": "high",
-   "sourceName": "Federal Reserve（FOMC 會議日程）",
-   "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
-   "status": "confirmed"
-  },
-  {
    "id": "2027-11-tw-settle",
    "date": "2027-11-17",
    "timeLocal": "13:30",
@@ -1150,6 +2172,62 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-11-fomc",
+   "date": "2027-11-17",
+   "timeLocal": "14:00",
+   "timeZone": "America/New_York",
+   "category": "us-fed",
+   "title": "FOMC 利率決策",
+   "shortLabel": "FOMC",
+   "description": "聯準會公布利率決策與聲明，主席於會後記者會說明。本次會議同時公布經濟預測摘要（點陣圖）。",
+   "importance": "high",
+   "sourceName": "Federal Reserve（FOMC 會議日程）",
+   "sourceUrl": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-11-tw-orders",
+   "date": "2027-11-23",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 10 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 10 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-11-us-gdp",
+   "date": "2027-11-24",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 修正（2027 年第 3 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 3 季 國內生產毛額修正值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-11-us-pce",
+   "date": "2027-11-24",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 10 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 10 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-12-us-nfp",
    "date": "2027-12-03",
    "timeLocal": "08:30",
@@ -1161,6 +2239,34 @@
    "importance": "high",
    "sourceName": "U.S. Bureau of Labor Statistics（就業報告發布時程）",
    "sourceUrl": "https://www.bls.gov/schedule/news_release/empsit.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-12-tw-cpi",
+   "date": "2027-12-07",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣 CPI（2027 年 11 月）",
+   "shortLabel": "台 CPI",
+   "description": "主計總處公布 2027 年 11 月 消費者物價指數。",
+   "importance": "medium",
+   "sourceName": "行政院主計總處（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-12-tw-export",
+   "date": "2027-12-08",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "台灣出口（2027 年 11 月）",
+   "shortLabel": "出口",
+   "description": "財政部公布 2027 年 11 月 海關進出口貿易初步統計。",
+   "importance": "medium",
+   "sourceName": "財政部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
    "status": "confirmed"
   },
   {
@@ -1206,6 +2312,18 @@
    "timeZone": "Asia/Taipei"
   },
   {
+   "id": "2027-12-ecb",
+   "date": "2027-12-16",
+   "category": "intl-cb",
+   "title": "歐洲央行利率決策",
+   "shortLabel": "ECB",
+   "description": "歐洲央行管理委員會貨幣政策會議第二天，公布利率決策並舉行記者會（歐洲中部時間下午，台北時間約晚間）。",
+   "importance": "medium",
+   "sourceName": "European Central Bank（管理委員會會議日程）",
+   "sourceUrl": "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html",
+   "status": "confirmed"
+  },
+  {
    "id": "2027-12-tw-cbc",
    "date": "2027-12-16",
    "category": "tw-cbc",
@@ -1217,6 +2335,60 @@
    "sourceUrl": "https://www.cbc.gov.tw/tw/cp-302-197354-6795d-1.html",
    "timeLocal": null,
    "timeZone": "Asia/Taipei",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-12-boj",
+   "date": "2027-12-17",
+   "category": "intl-cb",
+   "title": "日本央行利率決策",
+   "shortLabel": "BOJ",
+   "description": "日本央行貨幣政策會議（12/16–17）最後一天公布決策，公布時間不固定，通常在東京時間中午前後。",
+   "importance": "medium",
+   "sourceName": "Bank of Japan（貨幣政策會議日程）",
+   "sourceUrl": "https://www.boj.or.jp/en/mopo/mpmsche_minu/index.htm",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-12-tw-orders",
+   "date": "2027-12-21",
+   "timeLocal": "16:00",
+   "timeZone": "Asia/Taipei",
+   "category": "tw-data",
+   "title": "外銷訂單（2027 年 11 月）",
+   "shortLabel": "外銷訂單",
+   "description": "經濟部公布 2027 年 11 月 外銷訂單統計。",
+   "importance": "low",
+   "sourceName": "經濟部（預告統計資料發布時間表）",
+   "sourceUrl": "https://www.stat.gov.tw/News_NoticeCalendar.aspx?n=3717",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-12-us-gdp",
+   "date": "2027-12-22",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 GDP 確報（2027 年第 3 季）",
+   "shortLabel": "美 GDP",
+   "description": "美國經濟分析局公布 2027 年第 3 季 國內生產毛額確報值。",
+   "importance": "medium",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
+   "status": "confirmed"
+  },
+  {
+   "id": "2027-12-us-pce",
+   "date": "2027-12-22",
+   "timeLocal": "08:30",
+   "timeZone": "America/New_York",
+   "category": "us-data",
+   "title": "美國 PCE 物價（2027 年 11 月）",
+   "shortLabel": "PCE",
+   "description": "美國經濟分析局公布 2027 年 11 月 個人所得與支出，含聯準會偏好的 PCE 物價指數。",
+   "importance": "high",
+   "sourceName": "U.S. Bureau of Economic Analysis（發布時程）",
+   "sourceUrl": "https://www.bea.gov/news/schedule",
    "status": "confirmed"
   },
   {

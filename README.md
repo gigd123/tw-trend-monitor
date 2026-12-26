@@ -44,8 +44,8 @@ python -m http.server 8000 --directory site
 
 ## 財經行事曆（公開頁）
 
-`/calendar/` 是網站唯一對外公開的頁面：本月與下個月的 FOMC、美國 CPI 與非農、台灣央行理監事會、台指期結算、
-台股休市與月營收公告期限，全部換算成台北時間並附官方來源。資料在 `web/calendar/events.json` 人工維護，
+`/calendar/` 是網站唯一對外公開的頁面：本月與下個月的 FOMC、美國 CPI／非農／PCE／GDP、歐洲與日本央行、台灣央行理監事會、
+台灣 CPI／GDP／出口／外銷訂單、台指期結算、台股休市、月營收公告期限與台積電法說會，全部換算成台北時間並附官方來源。資料在 `web/calendar/events.json` 人工維護，
 `twtm site build` 一併產生（或 `twtm site calendar`）。Cloudflare Access 的 Bypass 設定與維護流程見
 `docs/public-calendar.md`。
 

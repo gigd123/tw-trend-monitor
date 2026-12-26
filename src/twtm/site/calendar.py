@@ -31,15 +31,18 @@ DEFAULT_SITE_URL = "https://tw-trend-monitor.pages.dev"
 CATEGORIES = {
     "us-fed": ("美國央行", "us"),
     "us-data": ("美國數據", "us"),
+    "intl-cb": ("其他央行", "intl"),
     "tw-cbc": ("台灣央行", "tw"),
+    "tw-data": ("台灣數據", "tw"),
     "tw-futures": ("台指期結算", "tw"),
     "tw-holiday": ("台股開休市", "tw"),
     "tw-rule": ("台股制度", "tw"),
+    "tw-company": ("台積電法說會", "tw"),
 }
-REGIONS = {"us": "美國", "tw": "台灣"}
+REGIONS = {"us": "美國", "intl": "國際", "tw": "台灣"}
 IMPORTANCE = ("high", "medium", "low")
 STATUS = ("confirmed", "tentative")
-TZ_NAMES = {"America/New_York": "美東", "Asia/Taipei": "台北", "Europe/Berlin": "歐洲中部", "Asia/Tokyo": "東京"}
+TZ_NAMES = {"America/New_York": "美東", "Asia/Taipei": "台北", "Europe/Berlin": "歐洲中部", "Asia/Tokyo": "東京", "America/Los_Angeles": "美西"}
 WEEKDAYS = "一二三四五六日"
 REQUIRED = ("id", "date", "category", "title", "shortLabel", "description", "importance", "sourceName",
             "sourceUrl", "status")
@@ -223,8 +226,9 @@ def render_month(y: int, m: int, events: list[Event], *, today: date, months: li
     path = "/calendar/" if is_index else f"/calendar/{key}/"
     url = site_url.rstrip("/") + path
     title = f"{y} 年 {m} 月財經行事曆｜{_short_labels(month_events)}｜台北時間"
-    desc = (f"{y} 年 {m} 月影響台股與國際股市的重要日期：FOMC 利率決策、美國 CPI 與非農就業、"
-            "台灣央行理監事會、台指期結算日、台股休市日。時間皆換算為台北時間，附官方來源。")
+    desc = (f"{y} 年 {m} 月影響台股與國際股市的重要日期：FOMC 利率決策、美國 CPI、非農、PCE、GDP、"
+            "歐洲與日本央行、台灣央行理監事會、台灣 CPI 與出口、台指期結算日、台股休市日、台積電法說會。"
+            "時間皆換算為台北時間，附官方來源。")
     i = months.index(key) if key in months else -1
     prev_k = months[i - 1] if i > 0 else None
     next_k = months[i + 1] if 0 <= i < len(months) - 1 else None
@@ -243,7 +247,7 @@ def render_month(y: int, m: int, events: list[Event], *, today: date, months: li
                          f'<span class="dot c-{k}" aria-hidden="true"></span>{v}</button>'
                          for k, (v, _) in CATEGORIES.items())
                + "</div>")
-    sources = sorted({(ev.raw["sourceName"].split("（")[0], ev.raw["sourceUrl"]) for ev in month_events})
+    sources = sorted({(ev.raw["sourceName"], ev.raw["sourceUrl"]) for ev in month_events})
     src_html = "".join(f'<li><a href="{_e(u)}" target="_blank" rel="noopener">{_e(n)}</a></li>' for n, u in sources)
     has_tent = any(ev.raw["status"] == "tentative" for ev in month_events)
     return f"""<!DOCTYPE html>
