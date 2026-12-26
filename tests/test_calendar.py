@@ -121,6 +121,12 @@ def test_homepage_week_view(tmp_path):
     assert 'localStorage.getItem("cal.view")==="month"' in home
 
 
+def test_homepage_has_search_console_tag(tmp_path):
+    cal.build(tmp_path, today=date(2026, 12, 26), base_url="https://example.test")
+    head = (tmp_path / "index.html").read_text(encoding="utf-8").split("</head>")[0]
+    assert '<meta name="google-site-verification" content="qJtW7rI0q537tzqqCrM4AReYxaGUYZ6omobn7GS3-6I">' in head
+
+
 def test_week_heading_and_start():
     t = date(2027, 1, 13)
     assert cal.week_start(t) == date(2027, 1, 11) and cal.week_start(date(2027, 1, 17)) == date(2027, 1, 11)

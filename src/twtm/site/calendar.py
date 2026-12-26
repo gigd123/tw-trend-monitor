@@ -29,6 +29,8 @@ TPE = ZoneInfo("Asia/Taipei")
 SITE_NAME = "台股一週大事"
 DISCLAIMER = "本頁日期整理自各官方機構公告，僅供參考，實際以官方公布為準。本站不提供任何投資建議。"
 DEFAULT_SITE_URL = "https://tw-trend-monitor.pages.dev"
+# Google Search Console 擁有權驗證碼（公開資訊，不是密鑰）；移除後驗證會失效
+GOOGLE_SITE_VERIFICATION = "qJtW7rI0q537tzqqCrM4AReYxaGUYZ6omobn7GS3-6I"
 
 # 類別：顯示名稱、地區（篩選用）
 CATEGORIES = {
@@ -256,6 +258,7 @@ def _head(title: str, desc: str, url: str, ld: str) -> str:
 <title>{_e(title)}</title>
 <meta name="description" content="{_e(desc)}">
 <meta name="robots" content="index, follow">
+<meta name="google-site-verification" content="{GOOGLE_SITE_VERIFICATION}">
 <link rel="canonical" href="{_e(url)}">
 <meta property="og:type" content="website">
 <meta property="og:title" content="{_e(title)}">
