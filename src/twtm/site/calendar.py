@@ -240,7 +240,8 @@ def _views(current: str) -> str:
     """週／月切換。"""
     items = (("week", "/", "週"), ("month", "/calendar/", "月"))
     return ('<div class="views" role="group" aria-label="顯示方式">'
-            + "".join(f'<a href="{h}"{" aria-current=page" if k == current else ""}>{n}</a>' for k, h, n in items)
+            + "".join(f'<a href="{h}" data-view="{k}"{" aria-current=page" if k == current else ""}>{n}</a>'
+                      for k, h, n in items)
             + "</div>")
 
 
@@ -343,6 +344,7 @@ def render_week(mon: date, events: list[Event], *, today: date, updated: str, si
 <html lang="zh-Hant-TW">
 <head>
 {_head(title, desc, url, _jsonld(week_events, url))}
+<script>/* 上次選了「月」就直接開月曆（記在瀏覽器） */try{{if(localStorage.getItem("cal.view")==="month")location.replace("/calendar/")}}catch(e){{}}</script>
 </head>
 <body data-view="week" data-week="{mon.isoformat()}" data-first="{first}" data-last="{last}">
 <header class="top">

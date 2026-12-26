@@ -27,6 +27,7 @@
 `twtm site build`（每日更新已包含）會一併產生全部頁面；只想重建行事曆可用 `twtm site calendar`。
 公開網址預設 `https://tw-trend-monitor.pages.dev`，換網域時設定環境變數 `TWTM_SITE_URL`（影響 canonical 與 sitemap）。
 
+首頁預設是週檢視；使用者按「月」之後，瀏覽器會記住（localStorage `cal.view`），下次打開首頁直接跳到月曆，按「週」改回來。
 首頁的「本週」由瀏覽器依台北時間計算，所以幾天沒有重新部署，首頁仍會顯示正確的這一週；
 搜尋引擎看到的是建置當下那一週。
 

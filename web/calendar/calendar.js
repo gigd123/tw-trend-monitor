@@ -40,6 +40,11 @@
     if (e.key === "Escape") { closeAll(); if (document.activeElement && document.activeElement.classList.contains("chip")) document.activeElement.blur(); }
   });
 
+  // 記住使用者選的週／月：首頁開頭的小程式會依此直接跳到月曆
+  document.querySelectorAll(".views a[data-view]").forEach((a) => a.addEventListener("click", () => {
+    try { localStorage.setItem("cal.view", a.dataset.view); } catch (_) { /* 無痕或封鎖 */ }
+  }));
+
   // 首頁週檢視：依台北時間的今天重新排出本週；可切換上一週／下一週
   const DAY = 86400000, WD = "一二三四五六日";
   const tpeToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

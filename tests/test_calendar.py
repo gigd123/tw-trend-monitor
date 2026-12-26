@@ -117,7 +117,8 @@ def test_homepage_week_view(tmp_path):
     fomc = next(e for e in wk["events"] if e["id"] == "2027-01-fomc")
     assert fomc["d"] == "2027-01-28" and fomc["t"] == "03:00" and "美東" in fomc["when"]
     month = (tmp_path / "calendar" / "2027-01" / "index.html").read_text(encoding="utf-8")
-    assert '<a href="/">週</a>' in month and 'href="/calendar/" aria-current=page>月' in month
+    assert '<a href="/" data-view="week">週</a>' in month and 'href="/calendar/" data-view="month" aria-current=page>月' in month
+    assert 'localStorage.getItem("cal.view")==="month"' in home
 
 
 def test_week_heading_and_start():
