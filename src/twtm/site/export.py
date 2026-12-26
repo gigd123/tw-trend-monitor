@@ -1,10 +1,14 @@
-"""產生靜態網站：web/ 的前端檔案 ＋ data/ 下的 JSON。
+"""產生靜態網站。
 
 輸出結構（預設 site/）：
-  index.html, app.js, style.css, vendor/...
-  data/market.json           市場總覽、市場環境、產業強弱
-  data/stocks/index.json     搜尋清單 [[代號, 名稱, 市場, 產業], ...]
-  data/stocks/<前兩碼>.json  個股分析（依代號前兩碼分片）
+  index.html                     公開首頁：台股一週大事（calendar.py）
+  calendar/、market/             公開頁（calendar.py、public_market.py）
+  app/                           私人網站（web/app/ 的前端，由 Cloudflare Access 保護）
+  app/data/market.json           市場總覽、市場環境、產業強弱
+  app/data/stocks/index.json     搜尋清單 [[代號, 名稱, 市場, 產業], ...]
+  app/data/stocks/<前兩碼>.json  個股分析（依代號前兩碼分片）
+
+私人檔案一律放在 app/ 底下：Cloudflare Access 只需要保護 /app/。
 """
 
 from __future__ import annotations
@@ -35,9 +39,8 @@ def _dump(path: Path, obj) -> None:
 
 def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: None) -> dict:
     out = Path(out)
-    if out.exists():
-        shutil.rmtree(out / "data", ignore_errors=True)
-    shutil.copytree(WEB_DIR, out, dirs_exist_ok=True)
+    clean_output(out)
+    shutil.copytree(WEB_DIR / "app", out / "app", dirs_exist_ok=True)
 
     indices = {}
     for sym in INDEX_SYMBOLS:
@@ -110,21 +113,38 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
     except Exception as e:  # noqa: BLE001
         log.warning("大盤籌碼無法產生：%s", e)
         market["chips"] = None
-    _dump(out / "data" / "market.json", market)
-    _dump(out / "data" / "longterm.json", longterm(conn))
+    _dump(out / "app" / "data" / "market.json", market)
+    _dump(out / "app" / "data" / "longterm.json", longterm(conn))
     inst_r = None
     if frames:
         by_sym = {a["symbol"]: a for a in all_a}
         inst_r = inst_rankings(conn, max(frames[s].index[-1] for s in frames).strftime("%Y-%m-%d"), by_sym)
-        _dump(out / "data" / "inst.json", inst_r)
+        _dump(out / "app" / "data" / "inst.json", inst_r)
     _build_public(out, market, inst_r)
     for key, recs in shards.items():
-        _dump(out / "data" / "stocks" / f"{key}.json", recs)
+        _dump(out / "app" / "data" / "stocks" / f"{key}.json", recs)
     index = [[s, info[s]["name"], info[s]["market"], info[s].get("industry") or ""]
              for k in sorted(shards) for s in sorted(shards[k])]
-    _dump(out / "data" / "stocks" / "index.json", index)
+    _dump(out / "app" / "data" / "stocks" / "index.json", index)
     return {"indices": len(indices), "stocks": len(index), "shards": len(shards),
             "data_date": market["data_date"], "environment": env and env["state"]}
+
+
+# 舊版把私人網站放在根目錄；網站根目錄現在是公開的，這些檔案若留著就會被公開
+LEGACY_PRIVATE = ("data", "vendor", "app.js", "style.css", "index.html")
+
+
+def clean_output(out: Path) -> None:
+    """建置前清掉上一次的私人資料與舊版根目錄的私人檔案。"""
+    if not out.exists():
+        return
+    for name in LEGACY_PRIVATE:
+        p = out / name
+        if p.is_dir():
+            shutil.rmtree(p)
+        elif p.exists():
+            p.unlink()
+    shutil.rmtree(out / "app" / "data", ignore_errors=True)
 
 
 def _build_public(out: Path, market: dict, inst: dict | None) -> None:

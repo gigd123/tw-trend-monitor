@@ -72,12 +72,13 @@ def test_build_outputs_public_pages_only(tmp_path):
             for bad in ("/data/", "app.js", "style.css", "vendor/", "market.json", "stocks/"):
                 assert bad not in text, f"{f.name} 引用了 {bad}"
             for ref in re.findall(r'(?:src|href)="(/[^"]*)"', text):
-                assert ref.startswith(("/calendar/", "/market/")), ref   # 只連到公開頁
+                assert ref == "/" or ref.startswith(("/calendar/", "/market/")), ref   # 只連到公開頁
     robots = (tmp_path / "robots.txt").read_text()
-    assert "Allow: /calendar/" in robots and "Disallow: /\n" in robots
+    assert robots.startswith("User-agent: *\nAllow: /\n") and "/app" not in robots and "Disallow" not in robots
     sitemap = (tmp_path / "sitemap.xml").read_text()
     assert "https://example.test/calendar/2027-01/" in sitemap and "/data/" not in sitemap
-    assert sitemap.count("<loc>") == len(res["months"]) + 1
+    assert sitemap.count("<loc>") == len(res["months"]) + 2      # 首頁＋/calendar/＋各月份
+    assert "<loc>https://example.test/</loc>" in sitemap
 
 
 def test_month_grid_covers_whole_month():
@@ -89,7 +90,7 @@ def test_month_grid_covers_whole_month():
 
 
 def test_private_index_is_noindex():
-    text = (cal.WEB_CAL.parent / "index.html").read_text(encoding="utf-8")
+    text = (cal.WEB_CAL.parent / "app" / "index.html").read_text(encoding="utf-8")
     assert '<meta name="robots" content="noindex, nofollow">' in text
 
 
@@ -102,3 +103,36 @@ def test_new_categories_present_and_times():
     assert evs["2027-02-ecb"].category == "intl-cb" and evs["2027-02-ecb"].tpe_time is None
     cats = {e.category for e in evs.values()}
     assert {"intl-cb", "tw-data", "tw-company"} <= cats
+
+
+def test_homepage_week_view(tmp_path):
+    cal.build(tmp_path, today=date(2027, 1, 13), base_url="https://example.test")
+    home = (tmp_path / "index.html").read_text(encoding="utf-8")
+    assert 'data-view="week"' in home and 'data-week="2027-01-11"' in home
+    assert "<title>台股一週大事｜" in home and "本週大事（1/11–1/17）" in home
+    assert '<link rel="canonical" href="https://example.test/">' in home
+    assert home.count('class="wday') == 7 and "台積電法說會" in home and "美國 CPI" in home
+    assert '/app' not in home
+    wk = json.loads((tmp_path / "calendar" / "week.json").read_text(encoding="utf-8"))
+    fomc = next(e for e in wk["events"] if e["id"] == "2027-01-fomc")
+    assert fomc["d"] == "2027-01-28" and fomc["t"] == "03:00" and "美東" in fomc["when"]
+    month = (tmp_path / "calendar" / "2027-01" / "index.html").read_text(encoding="utf-8")
+    assert '<a href="/">週</a>' in month and 'href="/calendar/" aria-current=page>月' in month
+
+
+def test_week_heading_and_start():
+    t = date(2027, 1, 13)
+    assert cal.week_start(t) == date(2027, 1, 11) and cal.week_start(date(2027, 1, 17)) == date(2027, 1, 11)
+    assert cal.week_heading(date(2027, 1, 18), t).startswith("下週大事")
+    assert cal.week_heading(date(2027, 2, 1), t) == "2027 年 2/1–2/7 大事"
+
+
+def test_clean_output_removes_legacy_private_files(tmp_path):
+    from twtm.site.export import clean_output
+    for f in ("data/market.json", "app.js", "style.css", "vendor/x.js", "index.html", "app/data/a.json",
+              "calendar/keep.txt", "app/app.js"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text("x")
+    clean_output(tmp_path)
+    left = sorted(p.relative_to(tmp_path).as_posix() for p in tmp_path.rglob("*") if p.is_file())
+    assert left == ["app/app.js", "calendar/keep.txt"]

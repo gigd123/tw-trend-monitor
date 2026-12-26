@@ -42,13 +42,17 @@ python -m http.server 8000 --directory site
 
 規則對照與限制：[docs/strategy-momentum-swing.md](docs/strategy-momentum-swing.md)。個股進出場規則**尚未回測驗證**。
 
-## 公開頁（財經行事曆、市場數據）
+## 網站結構：公開的「台股一週大事」＋私人的 /app/
 
-另有 `/market/`（大盤與籌碼數據）、`/market/inst/`（外資投信買賣超排行）公開版，只含官方事實數據、不含多空判斷。
-`/calendar/`：本月與下個月的 FOMC、美國 CPI／非農／PCE／GDP、歐洲與日本央行、台灣央行理監事會、
-台灣 CPI／GDP／出口／外銷訂單、台指期結算、台股休市、月營收公告期限與台積電法說會，全部換算成台北時間並附官方來源。資料在 `web/calendar/events.json` 人工維護，
-`twtm site build` 一併產生（或 `twtm site calendar`）。Cloudflare Access 的 Bypass 設定與維護流程見
-`docs/public-calendar.md`。
+- `/`：**台股一週大事**（公開）。預設顯示本週重大財經事件，可切換上一週／下一週或改看月曆（`/calendar/`）。
+  事件涵蓋 FOMC、美國 CPI／非農／PCE／GDP、歐洲與日本央行、台灣央行理監事會、台灣 CPI／GDP／出口／外銷訂單、
+  台指期結算、台股休市、月營收公告期限與台積電法說會，全部換算成台北時間並附官方來源；資料在
+  `web/calendar/events.json` 人工維護。
+- `/market/`、`/market/inst/`：大盤與籌碼數據、外資投信買賣超排行（公開版，只含官方事實數據、不含多空判斷）。
+- `/app/`：私人網站（本 README 其他段落說的「網站」），由 Cloudflare Access 保護。
+
+`twtm site build` 一次產生全部頁面。結構、Cloudflare Access 設定（只鎖 `/app/`，以及必須先部署再改設定的順序）
+與維護流程見 [docs/public-site.md](docs/public-site.md)。
 
 ## 文件
 

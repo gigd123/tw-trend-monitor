@@ -75,7 +75,7 @@ twtm site build
 python -m http.server 8000 --directory site
 ```
 
-用瀏覽器打開 <http://localhost:8000>。確認沒問題後按 Ctrl+C 停止。
+用瀏覽器打開 <http://localhost:8000/app/>（私人網站；<http://localhost:8000> 是公開首頁）。確認沒問題後按 Ctrl+C 停止。
 
 ## 5. 部署到 Cloudflare Pages（一次設定）
 
@@ -98,15 +98,17 @@ npx wrangler pages project create tw-trend-monitor --production-branch main
 scripts\deploy.bat
 ```
 
-完成後網址是 `https://tw-trend-monitor.pages.dev`（如果名稱被用走，wrangler 會提示，記得同步修改 `scripts\deploy.bat` 裡的 `--project-name`）。部署紀錄在 `data\deploy.log`。
+完成後公開首頁是 `https://tw-trend-monitor.pages.dev`，私人網站是 `https://tw-trend-monitor.pages.dev/app/`（如果名稱被用走，wrangler 會提示，記得同步修改 `scripts\deploy.bat` 裡的 `--project-name`）。部署紀錄在 `data\deploy.log`。
 
 ## 6. 設定私人存取（重要）
 
-網站含個股停損停利試算，**只給自己用**，請一定要鎖起來：
+私人網站（`/app/`）含個股停損停利試算，**只給自己用**，請一定要鎖起來。根目錄的「台股一週大事」與 `/market/` 是公開頁。
+以下是第一次設定；從舊版（整站上鎖）改成只鎖 `/app/` 的步驟與順序見 `docs/public-site.md`。
 
 1. Cloudflare 後台左側 **Zero Trust**（第一次會要求選方案，選 **Free**，最多 50 人免費）。
 2. **Access → Applications → Add an application → Self-hosted**。
-3. Application domain 填 `tw-trend-monitor.pages.dev`；再新增一筆 `*.tw-trend-monitor.pages.dev`（預覽網址）。
+3. Application domain 填 `tw-trend-monitor.pages.dev`、path `app`；再新增一筆同網域 path `app/*`；
+   再新增一筆 `*.tw-trend-monitor.pages.dev`（預覽網址），path 留空白（預覽網址整個鎖住）。
 4. Policy：Action 選 **Allow**，Include 選 **Emails**，填你自己的 Email。
 5. 登入方式用預設的 **One-time PIN**：之後打開網站會要求輸入 Email，收信取得驗證碼即可登入。
 

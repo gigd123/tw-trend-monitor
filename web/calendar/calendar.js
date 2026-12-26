@@ -1,4 +1,5 @@
-/* 財經行事曆（公開頁）：點擊展開 tooltip、篩選、本月頁自動跳到台北時間的當月。不讀取任何其他資料。 */
+/* 台股一週大事（公開頁）：首頁週檢視、月曆 tooltip、篩選、本月頁自動跳到台北時間的當月。
+   只讀取 /calendar/week.json，不讀取任何其他資料。 */
 "use strict";
 (function () {
   const body = document.body;
@@ -39,6 +40,60 @@
     if (e.key === "Escape") { closeAll(); if (document.activeElement && document.activeElement.classList.contains("chip")) document.activeElement.blur(); }
   });
 
+  // 首頁週檢視：依台北時間的今天重新排出本週；可切換上一週／下一週
+  const DAY = 86400000, WD = "一二三四五六日";
+  const tpeToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const toDate = (s) => new Date(s + "T00:00:00Z");
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const mondayOf = (s) => { const d = toDate(s); return iso(new Date(d - ((d.getUTCDay() + 6) % 7) * DAY)); };
+  const addDays = (s, n) => iso(new Date(toDate(s).getTime() + n * DAY));
+  const md = (s) => { const d = toDate(s); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WD[(d.getUTCDay() + 6) % 7]}）`; };
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  async function initWeek() {
+    const box = document.getElementById("weekbox");
+    let events;
+    try {
+      const r = await fetch("/calendar/week.json", { cache: "no-cache" });
+      if (!r.ok) return;
+      events = (await r.json()).events;
+    } catch (_) { return; }   // 載入失敗就保留建置時的內容
+    const today = tpeToday(), thisMon = mondayOf(today);
+    const firstMon = mondayOf(body.dataset.first || today), lastMon = mondayOf(body.dataset.last || today);
+    let mon = thisMon;
+    const heading = (m) => {
+      const rng = `${md(m).split("（")[0]}–${md(addDays(m, 6)).split("（")[0]}`;
+      if (m === thisMon) return `本週大事（${rng}）`;
+      if (m === addDays(thisMon, 7)) return `下週大事（${rng}）`;
+      if (m === addDays(thisMon, -7)) return `上週大事（${rng}）`;
+      return `${m.slice(0, 4)} 年 ${rng} 大事`;
+    };
+    const item = (e) => `<li class="ev wev imp-${esc(e.imp)}${e.tent ? " tentative" : ""}" data-cat="${esc(e.cat)}" data-region="${esc(e.region)}">
+      <span class="wt">${esc(e.t || "全日")}</span><span class="dot c-${esc(e.cat)}" aria-hidden="true"></span>
+      <div class="wbody"><strong>${esc(e.title)}</strong><span class="t-when">${esc(e.when)}</span><span class="t-desc">${esc(e.desc)}</span>${e.tent ? '<span class="tent">預計日期，以官方公告為準</span>' : ""}
+      <a class="t-src" href="${esc(e.url)}" target="_blank" rel="noopener">資料來源：${esc(e.src)}</a></div></li>`;
+    function render() {
+      const days = [];
+      for (let i = 0; i < 7; i++) {
+        const d = addDays(mon, i), evs = events.filter((e) => e.d === d);
+        const cls = "wday" + (d === today ? " today" : "") + (i >= 5 ? " wkend" : "");
+        days.push(`<li class="${cls}" data-date="${d}"><h3>${md(d)}${d === today ? "・今天" : ""}</h3>${evs.length ? `<ul>${evs.map(item).join("")}</ul>` : '<p class="none">無重大事件</p>'}</li>`);
+      }
+      box.innerHTML = `<ol class="week">${days.join("")}</ol>`;
+      document.getElementById("wtitle").textContent = heading(mon);
+      document.querySelectorAll("[data-step]").forEach((b) => {
+        const st = +b.dataset.step;
+        b.disabled = st === 0 ? mon === thisMon : st < 0 ? mon <= firstMon : mon >= lastMon;
+      });
+      apply();
+    }
+    document.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => {
+      const st = +b.dataset.step;
+      mon = st === 0 ? thisMon : addDays(mon, 7 * st);
+      render();
+    }));
+    render();
+  }
+
   // 篩選：地區（全部／美國／台灣）＋ 類別開關；記在瀏覽器（失敗時照常運作）
   const regionBtns = Array.from(document.querySelectorAll(".f[data-region]"));
   const catBtns = Array.from(document.querySelectorAll(".f[data-cat]"));
@@ -52,6 +107,10 @@
       el.classList.toggle("hidden", !show);
     });
     document.querySelectorAll(".aday").forEach((d) => d.classList.toggle("hidden", !d.querySelector(".ev:not(.hidden)")));
+    document.querySelectorAll(".wday").forEach((d) => {
+      const has = d.querySelector(".ev"), shown = d.querySelector(".ev:not(.hidden)");
+      d.classList.toggle("filtered", !!has && !shown);
+    });
     try { localStorage.setItem("cal.filter", JSON.stringify(state)); } catch (_) { /* 忽略 */ }
   }
   regionBtns.forEach((b) => b.addEventListener("click", () => { state.region = b.dataset.region; apply(); }));
@@ -61,4 +120,5 @@
     apply();
   }));
   apply();
+  if (body.dataset.view === "week") initWeek();
 })();

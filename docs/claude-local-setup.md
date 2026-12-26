@@ -111,7 +111,7 @@ report it.
 
 The build prints a summary like `{'indices': 6, 'stocks': ~2300, ... 'environment': ...}`.
 `indices` must be 6 and `stocks` should be over 2,000. Tell the owner to open
-http://localhost:8000 in their browser and check: 市場總覽 shows six index cards with charts;
+http://localhost:8000/app/ in their browser (the root is the public 台股一週大事) and check: 市場總覽 shows six index cards with charts;
 個股查詢 finds `2330`; entering a buy price shows stop levels. Stop the server (Ctrl+C) after
 they confirm.
 
@@ -144,25 +144,26 @@ they confirm.
    npx --yes wrangler@3 pages deploy site --project-name tw-trend-monitor --branch main --commit-dirty=true
    ```
 
-   The output ends with the site URL (`https://tw-trend-monitor.pages.dev` or similar). Give it
-   to the owner.
+   The output ends with the site URL (`https://tw-trend-monitor.pages.dev` or similar). The root is the
+   public 「台股一週大事」; the private site is at `/app/`. Give both URLs to the owner.
 
 ## Step 6 — Make the site private (owner does this in the browser)
 
-The site contains per-stock stop-loss tools and must not be public. Walk the owner through
+The private site (`/app/`) contains per-stock stop-loss tools and must not be public. The root, `/calendar/`
+and `/market/` are public by design (see `docs/public-site.md`). Walk the owner through
 this in Traditional Chinese, one item at a time, and wait for confirmation:
 
 1. Cloudflare dashboard → **Zero Trust** (first time: choose the **Free** plan; a team name is
    requested — any name is fine; a payment method may be asked for verification but the free
    plan is $0 for up to 50 users).
 2. **Access → Applications → Add an application → Self-hosted**.
-3. Application domain: `tw-trend-monitor.pages.dev`. Add a second domain entry
-   `*.tw-trend-monitor.pages.dev` (preview URLs). Use the actual project name if it differs.
+3. Application domain: `tw-trend-monitor.pages.dev` with path `app`, a second entry with path `app/*`, and a third
+   entry `*.tw-trend-monitor.pages.dev` (preview URLs) with an empty path. Use the actual project name if it differs.
 4. Add a policy: Action **Allow**, Include → **Emails** → the owner's Gmail address.
 5. Keep the default login method **One-time PIN**. Save.
 
-Then ask the owner to open the site in a private/incognito window: it must ask for an email
-and send a code. If the site opens without asking, Access is not applied — recheck the domain.
+Then ask the owner to open `/app/` in a private/incognito window: it must ask for an email
+and send a code. If it opens without asking, Access is not applied — recheck the domain and path.
 
 The Cloudflare UI changes from time to time. If the labels differ, use the current Cloudflare
 docs for "Cloudflare Access self-hosted application" rather than guessing.

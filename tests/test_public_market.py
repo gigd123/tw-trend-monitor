@@ -74,8 +74,8 @@ def test_build_pages_isolated_and_listed(tmp_path):
         assert 'content="index, follow"' in html and "本站不提供任何投資建議" in html
         json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S).group(1))
         for ref in re.findall(r'(?:src|href)="(/[^"]*)"', html):
-            assert ref.startswith(("/market/", "/calendar/")), ref
-    assert 'href="/calendar/"' in (tmp_path / "market/index.html").read_text(encoding="utf-8")
+            assert ref == "/" or ref.startswith(("/market/", "/calendar/")), ref
+    assert 'href="/"' in (tmp_path / "market/index.html").read_text(encoding="utf-8")
     assert 'href="/market/inst/"' in (tmp_path / "calendar/index.html").read_text(encoding="utf-8")
     for f in (tmp_path / "market").rglob("*"):
         if f.suffix in (".js", ".css", ".json") and f.name != "lightweight-charts.js":
@@ -84,7 +84,7 @@ def test_build_pages_isolated_and_listed(tmp_path):
                 assert bad not in text, f"{f.name}: {bad}"
     assert (tmp_path / "market" / "lightweight-charts.LICENSE").exists()
     robots = (tmp_path / "robots.txt").read_text()
-    assert "Allow: /calendar/\nAllow: /market/\nDisallow: /\n" in robots
+    assert "Disallow" not in robots and "/app" not in robots
     sitemap = (tmp_path / "sitemap.xml").read_text()
     assert "https://example.test/market/</loc>" in sitemap and "https://example.test/market/inst/</loc>" in sitemap
     assert "/data/" not in sitemap

@@ -101,6 +101,38 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .empty { color: var(--muted); }
 .hidden { display: none !important; }
 
+/* 標題列與週／月切換 */
+.headrow { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-bottom: 6px; }
+.views { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--card); }
+.views a { padding: 6px 16px; text-decoration: none; color: var(--text); font-size: 14px; }
+.views a + a { border-left: 1px solid var(--line); }
+.views a[aria-current] { background: var(--accent); color: #fff; font-weight: 600; }
+button.nav { font: inherit; font-size: 14px; cursor: pointer; }
+button.nav:disabled { color: var(--muted); cursor: default; opacity: .6; }
+
+/* 週檢視（首頁） */
+.week { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.wday { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.wday.today { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.wday.wkend { background: var(--other); }
+.wday h3 { margin: 0 0 6px; font-size: 15px; }
+.wday.today h3 { color: var(--accent); }
+.wday ul { list-style: none; margin: 0; padding: 0; }
+.wday .none { margin: 0; color: var(--muted); font-size: 14px; }
+.wday.filtered ul::after { content: "（已篩選隱藏）"; color: var(--muted); font-size: 14px; }
+.wev { display: grid; grid-template-columns: 46px 12px 1fr; gap: 0 8px; align-items: start; padding: 8px 0; border-top: 1px dashed var(--line); }
+.wday ul .wev:first-child { border-top: 0; padding-top: 2px; }
+.wt { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14px; padding-top: 1px; }
+.wev .dot { margin-top: 6px; }
+.wbody strong { display: block; font-size: 15px; }
+.wev.imp-high .wbody strong::after { content: "重要"; margin-left: 6px; font-size: 11px; font-weight: 600; padding: 1px 6px;
+  border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); vertical-align: 2px; }
+.wbody .t-when { color: var(--muted); font-size: 13px; margin: 1px 0 2px; }
+.wbody .t-desc { font-size: 14px; }
+.wbody .tent { display: block; color: #b7791f; }
+.wbody .t-src { color: var(--accent); margin-top: 2px; }
+
+
 @media (max-width: 760px) {
   .grid-view { display: none; }
   .list-view { display: block; }

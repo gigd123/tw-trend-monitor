@@ -18,6 +18,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+from .calendar import SITE_NAME
 from .public import site_nav, write_robots_sitemap
 
 WEB_DIR = Path(__file__).resolve().parents[3] / "web"
@@ -26,7 +27,6 @@ CHART_BARS = 120
 CHART_KEYS = ("t", "o", "h", "l", "c", "v", "ma20", "ma60")
 INST_ITEM_KEYS = ("symbol", "name", "industry", "size", "amt_e", "lots", "buy_days", "sell_days", "vol_share", "chg",
                   "foreign_e", "trust_e", "foreign_days", "trust_days")
-SITE_NAME = "台股市場數據"
 DISCLAIMER = ("本頁數據整理自臺灣證券交易所、證券櫃檯買賣中心、臺灣期貨交易所公開資料，僅供參考，"
               "實際以官方公布為準。本站不提供任何投資建議，也不對個股做買賣推薦。")
 
@@ -96,12 +96,13 @@ def _page(*, path: str, title: str, h1: str, desc: str, sub: str, body: str, bas
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{e(url)}">
 <meta property="og:locale" content="zh_TW">
+<meta property="og:site_name" content="{e(SITE_NAME)}">
 <link rel="stylesheet" href="/market/market.css">
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 </head>
 <body data-kind="{e(kind)}">
 <header class="top">
-  <a class="brand" href="/market/">{e(SITE_NAME)}</a>
+  <a class="brand" href="/">{e(SITE_NAME)}</a>
   {nav}
   <h1>{e(h1)}</h1>
   <p class="sub">{sub}</p>
@@ -133,8 +134,8 @@ def build(out: Path, market: dict, inst: dict | None, base_url: str) -> dict:
     root.mkdir(parents=True, exist_ok=True)
     for name in ("market.css", "market.js"):
         shutil.copyfile(WEB_DIR / "market" / name, root / name)
-    shutil.copyfile(WEB_DIR / "vendor" / "lightweight-charts.standalone.production.js", root / "lightweight-charts.js")
-    shutil.copyfile(WEB_DIR / "vendor" / "lightweight-charts.LICENSE", root / "lightweight-charts.LICENSE")
+    shutil.copyfile(WEB_DIR / "app" / "vendor" / "lightweight-charts.standalone.production.js", root / "lightweight-charts.js")
+    shutil.copyfile(WEB_DIR / "app" / "vendor" / "lightweight-charts.LICENSE", root / "lightweight-charts.LICENSE")
     pm, pi = public_market(market), public_inst(inst)
     data = {"market": pm, "inst": pi}
     (root / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":"), default=str),
