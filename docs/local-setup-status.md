@@ -52,4 +52,13 @@
   - 儲存 `private-app` 的 `app*`、`data*` 時出現 `access.api.error.conflict: destination belongs to another application`，
     但從外部檢查兩筆都已生效。原因未確認。
   - Git Bash `curl` 平行測試時又出現 error 43，改用 Python 檢查。
-- 尚待：擁有者登入確認 `/app/` 內容正常，並更新書籤。
+- 擁有者已登入確認 `/app/` 內容正常。尚待：更新書籤。
+
+## 2026-12-26 Google Search Console（公開頁）
+
+- 資源類型是「網址前置字元」`https://tw-trend-monitor.pages.dev/`，用 HTML 標記驗證。標籤在 `src/twtm/site/calendar.py`
+  的 `GOOGLE_SITE_VERIFICATION`（`0c53bfa` 已部署），驗證後也要保留。
+- `sitemap.xml` 已提交，當天狀態為「無法擷取」、類型「未知」。
+- 「要求建立索引」當天超過單日配額，尚未送出 `/` 與 `/market/`。
+- 尚待：隔天再要求建立索引；約三天後（2026-12-29）再看 sitemap 狀態。
+- 網域與廣告：先用免費網址試一兩個月，看自己、親友與搜尋曝光的情況，再決定要不要買網域；AdSense 之後再說。
