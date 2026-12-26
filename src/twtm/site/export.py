@@ -17,7 +17,8 @@ from pathlib import Path
 
 from .. import utc_now_iso
 from . import analysis as A
-from .calendar import build as build_calendar
+from .calendar import build as build_calendar, site_url
+from .public_market import build as build_public_market
 from .chips import market_chips
 
 log = logging.getLogger(__name__)
@@ -37,11 +38,6 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
     if out.exists():
         shutil.rmtree(out / "data", ignore_errors=True)
     shutil.copytree(WEB_DIR, out, dirs_exist_ok=True)
-    try:
-        cal = build_calendar(out)
-        log.info("財經行事曆：%d 個月份", len(cal["months"]))
-    except Exception as e:  # noqa: BLE001 - 公開頁失敗不影響私人頁
-        log.warning("財經行事曆無法產生：%s", e)
 
     indices = {}
     for sym in INDEX_SYMBOLS:
@@ -116,10 +112,12 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
         market["chips"] = None
     _dump(out / "data" / "market.json", market)
     _dump(out / "data" / "longterm.json", longterm(conn))
+    inst_r = None
     if frames:
         by_sym = {a["symbol"]: a for a in all_a}
-        _dump(out / "data" / "inst.json",
-              inst_rankings(conn, max(frames[s].index[-1] for s in frames).strftime("%Y-%m-%d"), by_sym))
+        inst_r = inst_rankings(conn, max(frames[s].index[-1] for s in frames).strftime("%Y-%m-%d"), by_sym)
+        _dump(out / "data" / "inst.json", inst_r)
+    _build_public(out, market, inst_r)
     for key, recs in shards.items():
         _dump(out / "data" / "stocks" / f"{key}.json", recs)
     index = [[s, info[s]["name"], info[s]["market"], info[s].get("industry") or ""]
@@ -127,6 +125,20 @@ def build(conn: sqlite3.Connection, out: Path, cfg: dict, progress=lambda *_: No
     _dump(out / "data" / "stocks" / "index.json", index)
     return {"indices": len(indices), "stocks": len(index), "shards": len(shards),
             "data_date": market["data_date"], "environment": env and env["state"]}
+
+
+def _build_public(out: Path, market: dict, inst: dict | None) -> None:
+    """公開頁（/market/、/calendar/）；失敗只記錄警告，不影響私人頁。"""
+    try:
+        pub = build_public_market(out, market, inst, site_url())
+        log.info("公開市場頁：%s", "、".join(pub["pages"]))
+    except Exception as e:  # noqa: BLE001
+        log.warning("公開市場頁無法產生：%s", e)
+    try:
+        cal = build_calendar(out)
+        log.info("財經行事曆：%d 個月份", len(cal["months"]))
+    except Exception as e:  # noqa: BLE001
+        log.warning("財經行事曆無法產生：%s", e)
 
 
 def _share(xs) -> float | None:

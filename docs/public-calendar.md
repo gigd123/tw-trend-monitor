@@ -1,6 +1,6 @@
-# 財經行事曆公開頁（/calendar/）
+# 公開頁：財經行事曆（/calendar/）與市場數據（/market/）
 
-網站其他頁面仍只有擁有者可見（Cloudflare Access）。只有 `/calendar/`、`/robots.txt`、`/sitemap.xml` 對外公開。
+網站其他頁面仍只有擁有者可見（Cloudflare Access）。只有 `/calendar/`、`/market/`、`/robots.txt`、`/sitemap.xml` 對外公開。
 
 ## 檔案
 
@@ -24,6 +24,8 @@ Access 以路徑較具體的應用程式優先。
 3. Application domain（同一個應用程式加入多筆）：
    - `tw-trend-monitor.pages.dev`，path `calendar`
    - `tw-trend-monitor.pages.dev`，path `calendar/*`
+   - `tw-trend-monitor.pages.dev`，path `market`
+   - `tw-trend-monitor.pages.dev`，path `market/*`
    - `tw-trend-monitor.pages.dev`，path `robots.txt`
    - `tw-trend-monitor.pages.dev`，path `sitemap.xml`
 4. Policy：Action 選 **Bypass**，Include 選 **Everyone**。
@@ -31,17 +33,30 @@ Access 以路徑較具體的應用程式優先。
 
 上線前用無痕視窗檢查（PowerShell `Invoke-WebRequest` 也可以）：
 
-- `https://tw-trend-monitor.pages.dev/calendar/` → 直接看到月曆。
+- `https://tw-trend-monitor.pages.dev/calendar/`、`/market/`、`/market/inst/` → 不用登入直接看到。
 - `https://tw-trend-monitor.pages.dev/`、`/data/market.json`、`/app.js` → 都被導到 `*.cloudflareaccess.com` 登入頁。
-- `https://tw-trend-monitor.pages.dev/robots.txt`、`/sitemap.xml` → 看得到，而且只列 `/calendar/`。
+- `https://tw-trend-monitor.pages.dev/robots.txt`、`/sitemap.xml` → 看得到，而且只列 `/calendar/` 與 `/market/`。
 
 做完把結果記到 `docs/local-setup-status.md`。
 
+## 市場數據公開頁（/market/、/market/inst/）
+
+`twtm site build` 產生私人資料後，由 `src/twtm/site/public_market.py` 從中**白名單挑出**官方事實數據，
+寫成 `site/market/data.json`，頁面只讀這個檔案：
+
+- 市場總覽：加權指數、櫃買指數（近 120 日 K 線、20／60 日均線、漲跌幅）、上市櫃個股站上均線比例、
+  融資餘額、融資維持率（本站估算）、借券賣出、融券、Put/Call 比、大額交易人與外資台指期部位。
+- 法人買賣：外資、投信近 5／10／20 日買賣超排行與同步買賣超（不可點進個股分析）。
+
+刻意不放：短中長線多空、市場環境、價格轉弱、SAR、強勢股、產業強弱分類、長線估值、美股指數
+（Yahoo 來源）。要新增欄位時先確認是官方公開的事實數據、不含買賣判斷，再加進白名單與測試
+（`tests/test_public_market.py`）。圖表函式庫 Lightweight Charts（Apache-2.0）複製到 `/market/` 並附授權檔與頁尾標示。
+
 ## 隔離原則
 
-- 公開頁只載入 `/calendar/calendar.css`、`/calendar/calendar.js`，沒有 `/data/`、`app.js`、`style.css`、圖表函式庫或任何金鑰；測試會檢查。
+- 公開頁只載入 `/calendar/`、`/market/` 底下自己的檔案，沒有 `/data/`、`app.js`、`style.css`、圖表函式庫或任何金鑰；測試會檢查。
 - 私人首頁已有 `<meta name="robots" content="noindex, nofollow">`。
-- `robots.txt` 只寫 `Allow: /calendar/` 與 `Disallow: /`，不列任何私人路徑；sitemap 只有行事曆頁。
+- `robots.txt` 只寫 `Allow: /calendar/`、`Allow: /market/` 與 `Disallow: /`，不列任何私人路徑；sitemap 只有行事曆頁。
 
 ## 資料維護
 

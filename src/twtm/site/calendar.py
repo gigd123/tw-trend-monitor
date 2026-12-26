@@ -22,6 +22,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .public import site_nav, write_robots_sitemap
+
 WEB_CAL = Path(__file__).resolve().parents[3] / "web" / "calendar"
 TPE = ZoneInfo("Asia/Taipei")
 SITE_NAME = "台股財經行事曆"
@@ -220,7 +222,7 @@ def _short_labels(events: list[Event]) -> str:
 
 
 def render_month(y: int, m: int, events: list[Event], *, today: date, months: list[str], updated: str,
-                 site_url: str, is_index: bool) -> str:
+                 site_url: str, is_index: bool, nav_html: str = "") -> str:
     key = f"{y}-{m:02d}"
     month_events = [ev for ev in events if (ev.tpe_date.year, ev.tpe_date.month) == (y, m)]
     path = "/calendar/" if is_index else f"/calendar/{key}/"
@@ -272,6 +274,7 @@ def render_month(y: int, m: int, events: list[Event], *, today: date, months: li
 <body data-month="{key}" data-months="{_e(",".join(months))}"{' data-index="1"' if is_index else ""}>
 <header class="top">
   <a class="brand" href="/calendar/">{_e(SITE_NAME)}</a>
+  {nav_html}
   <h1>{y} 年 {m} 月財經行事曆</h1>
   <p class="sub">影響台股與國際股市的重要日期。所有時間皆為<strong>台北時間（UTC+8）</strong>，詳細資訊中附原始時區時間與官方來源。</p>
   <nav class="months" aria-label="切換月份">{nav}</nav>
@@ -312,18 +315,15 @@ def build(out: Path, today: date | None = None, base_url: str | None = None) -> 
     nxt = (today.year + (today.month == 12), today.month % 12 + 1)
     keys = {(ev.tpe_date.year, ev.tpe_date.month) for ev in events} | {cur, nxt}
     months = [f"{y}-{m:02d}" for y, m in sorted(keys)]
+    nav_html = site_nav("/calendar/")
     for y, m in sorted(keys):
-        page = render_month(y, m, events, today=today, months=months, updated=updated, site_url=base, is_index=False)
+        page = render_month(y, m, events, today=today, months=months, updated=updated, site_url=base,
+                            is_index=False, nav_html=nav_html)
         (cal / f"{y}-{m:02d}").mkdir(exist_ok=True)
         (cal / f"{y}-{m:02d}" / "index.html").write_text(page, encoding="utf-8")
     (cal / "index.html").write_text(
-        render_month(*cur, events, today=today, months=months, updated=updated, site_url=base, is_index=True),
+        render_month(*cur, events, today=today, months=months, updated=updated, site_url=base, is_index=True,
+                     nav_html=nav_html),
         encoding="utf-8")
-    (out / "robots.txt").write_text(
-        f"User-agent: *\nAllow: /calendar/\nDisallow: /\n\nSitemap: {base}/sitemap.xml\n", encoding="utf-8")
-    urls = [f"{base}/calendar/"] + [f"{base}/calendar/{k}/" for k in months]
-    (out / "sitemap.xml").write_text(
-        '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"  <url><loc>{_e(u)}</loc><lastmod>{_e(updated)}</lastmod></url>\n" for u in urls)
-        + "</urlset>\n", encoding="utf-8")
+    write_robots_sitemap(out, base, today.isoformat())
     return {"months": months, "events": len(events)}

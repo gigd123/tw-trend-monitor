@@ -72,7 +72,7 @@ def test_build_outputs_public_pages_only(tmp_path):
             for bad in ("/data/", "app.js", "style.css", "vendor/", "market.json", "stocks/"):
                 assert bad not in text, f"{f.name} 引用了 {bad}"
             for ref in re.findall(r'(?:src|href)="(/[^"]*)"', text):
-                assert ref.startswith("/calendar/"), ref
+                assert ref.startswith(("/calendar/", "/market/")), ref   # 只連到公開頁
     robots = (tmp_path / "robots.txt").read_text()
     assert "Allow: /calendar/" in robots and "Disallow: /\n" in robots
     sitemap = (tmp_path / "sitemap.xml").read_text()

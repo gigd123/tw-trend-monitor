@@ -25,6 +25,9 @@ a { color: var(--accent); }
 .top, main, footer { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
 .top { padding-top: 20px; }
 .brand { font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 600; }
+nav.site { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 4px; border-bottom: 1px solid var(--line); }
+nav.site a { padding: 8px 12px; text-decoration: none; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 15px; }
+nav.site a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
 h1 { font-size: 26px; margin: 4px 0 6px; }
 .sub { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
 .months { display: flex; align-items: center; justify-content: space-between; max-width: 360px; margin: 0 0 12px; }
