@@ -39,3 +39,17 @@
   - `site build`：indices 6、stocks 2,330、資料日期 2026-12-14
 - `twtm prices check` 全部 OK：台股到 2026-12-14，美股到 2026-12-11。
 - 尚待：擁有者在網站上確認新頁面（大盤籌碼、法人買賣、SAR、本益比河流圖）；景氣燈號仍未匯入。
+
+## 2026-12-26 公開首頁上線、私人網站移到 `/app/`（依 `docs/public-site.md`）
+
+- pull 到 `d0c8a3b`，`scripts\update.bat` 部署成功。這次沒有跑測試。
+- Access 改成兩個應用程式：`private-app` 鎖 `/app`、`/data` 開頭的路徑，原本的應用程式只留 `*` 鎖預覽網址。
+- 最後檢查（不帶登入狀態）：10 個公開網址可直接開；25 個私人路徑（含編碼、大小寫、`../` 寫法）、
+  21 個預覽網址與 `main`（各 3 個路徑）都會導到登入頁。
+- 過程中的狀況：
+  - 第一次修改 Access 後，正式網址與所有預覽網址都變成不用登入，私人頁面與市場資料曾短暫公開。原因未確認。
+    改回整站上鎖並確認後，才改用「先加新鎖、最後拿掉整站鎖」的做法。
+  - 儲存 `private-app` 的 `app*`、`data*` 時出現 `access.api.error.conflict: destination belongs to another application`，
+    但從外部檢查兩筆都已生效。原因未確認。
+  - Git Bash `curl` 平行測試時又出現 error 43，改用 Python 檢查。
+- 尚待：擁有者登入確認 `/app/` 內容正常，並更新書籤。

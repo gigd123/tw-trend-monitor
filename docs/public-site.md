@@ -32,28 +32,38 @@
 首頁的「本週」由瀏覽器依台北時間計算，所以幾天沒有重新部署，首頁仍會顯示正確的這一週；
 搜尋引擎看到的是建置當下那一週。
 
-## 一次性設定：Cloudflare Access 改成只保護 /app/（順序很重要）
+## Cloudflare Access 設定（兩個應用程式，2026-12-26 起）
 
-以前的設定是「整個網域上鎖」。現在根目錄要公開，改成「只鎖 `/app/`」。
-**一定要先部署新版，再改 Access**：舊版的私人資料放在根目錄（`/data/`），如果先改 Access，舊資料會短暫公開。
+兩個都是 Self-hosted，Policy 相同：Action **Allow**、Include **Emails**，只有擁有者的 email。
+Domain 都選 `tw-trend-monitor.pages.dev`：
 
-1. 在電腦上跑 `scripts\update.bat`（或 `twtm site build` 後 `scripts\deploy.bat`），部署新版。
-   這時 Access 還鎖著整個網域，所以什麼都不會外露。登入後確認 `https://tw-trend-monitor.pages.dev/app/` 正常。
-2. Cloudflare Zero Trust → Access → Applications → 編輯原本保護網站的應用程式 → Application domain：
-   - 把 `tw-trend-monitor.pages.dev` 那一筆的 path 改成 `app`；
-   - 再新增一筆 `tw-trend-monitor.pages.dev`，path `app/*`；
-   - **`*.tw-trend-monitor.pages.dev`（預覽網址）那一筆不要動，path 保持空白**。每次部署都會留下一個預覽網址，
-     舊的預覽網址裡還有放在根目錄的舊私人資料，必須維持整個鎖住。
-   - Policy 不變（只允許自己的 email）。
-3. 如果之前為 `/calendar/`、`/market/` 建過 Bypass 應用程式，可以刪掉（留著也沒關係）。
-4. 用無痕視窗檢查（PowerShell `Invoke-WebRequest` 也可以）：
-   - `/`、`/calendar/`、`/market/`、`/market/inst/`、`/robots.txt`、`/sitemap.xml` → 不用登入直接看到。
-   - `/app/`、`/app/data/market.json`、`/app/app.js` → 被導到 `*.cloudflareaccess.com` 登入頁。
-   - `/data/market.json`、`/app.js` → 404（舊位置已經沒有檔案）。
-   - 任何一個預覽網址（`https://<一串字>.tw-trend-monitor.pages.dev/`）→ 仍然要登入。
-5. 把瀏覽器書籤、手機主畫面捷徑改成 `https://tw-trend-monitor.pages.dev/app/`。
+| 應用程式 | Subdomain | Path | 用途 |
+|---|---|---|---|
+| `private-app` | 空白 | `app`、`app/*`、`app*`、`data`、`data/*`、`data*`（共六筆） | 鎖正式網址的私人網站與舊資料路徑 |
+| 原本的應用程式 | `*` | 空白 | 鎖所有預覽網址 |
 
-做完把結果記到 `docs/local-setup-status.md`。
+- **預覽網址那筆不能刪、也不能加 path**：每次部署都會留下一個預覽網址，舊的預覽網址根目錄還有私人資料。
+- `app*`、`data*` 用來擋 `/app%2Fdata/market.json` 這類把 `/` 編碼的寫法；只有 `app`、`app/*` 時擋不到。
+- 鎖 `data` 是因為新版部署後，正式網址的 `/data/market.json` 仍讀得到舊的私人資料（原因未確認，可能是快取）。
+- 因此公開頁的路徑**不可以用 `app` 或 `data` 開頭**，否則會被鎖住。
+- 平常執行 `scripts\update.bat` 不需要動 Access。
+
+### 從整站上鎖改成現在的設定（順序很重要）
+
+原則：先加新鎖並確認生效，最後才拿掉整站的鎖。不要直接修改或刪除正在保護整站的那一筆。
+
+1. 先部署新版（`scripts\update.bat`），登入後確認 `/app/` 正常。
+2. 新增 `private-app`（上表六筆），原本的應用程式先不動。
+3. 確認 `/app/`、`/data/market.json` 已由 `private-app` 接手：登入轉址網址的 `kid` 參數會和首頁的不同。
+4. 從原本的應用程式刪掉 Subdomain、Path 都空白的那筆，只留 `*`。
+5. 立刻檢查（不帶登入狀態）：
+   - `/`、`/calendar/`、`/market/`、`/market/inst/`、`/market/taiex/`、`/robots.txt`、`/sitemap.xml` → 直接看到。
+   - `/app/`、`/app/data/market.json`、`/app/app.js`、`/app%2Fdata/market.json`、`/data/market.json` → 302 到
+     `*.cloudflareaccess.com`。
+   - 所有預覽網址（`wrangler pages deployment list` 可列出）的 `/`、`/data/market.json`、`/app/data/market.json` → 也要登入。
+6. 有任何一項不對，先把 Subdomain、Path 都空白的那筆加回原本的應用程式，整站重新上鎖，再查原因。
+
+目前沒有 404 頁，不存在的網址會回應 200 並顯示首頁；檢查時要看內容，不能只看狀態碼。
 
 ## 市場數據公開頁（/market/、/market/inst/）
 
@@ -72,7 +82,7 @@
 
 ## 隔離原則
 
-- 私人檔案一律放在 `/app/` 底下；Access 只需要保護這一個路徑。新增私人功能時不要把檔案放到根目錄。
+- 私人檔案一律放在 `/app/` 底下；正式網址的 Access 保護 `app`、`data` 開頭的路徑（見上）。新增私人功能時不要把檔案放到根目錄。
 - 公開頁只載入 `/calendar/`、`/market/` 底下自己的檔案，不引用 `/app/` 的任何東西，也沒有金鑰；測試會檢查。
 - 私人網站 `/app/index.html` 帶 `<meta name="robots" content="noindex, nofollow">`。
 - `robots.txt` 只有 `Allow: /` 與 sitemap，不列任何私人路徑；sitemap 只列公開頁。

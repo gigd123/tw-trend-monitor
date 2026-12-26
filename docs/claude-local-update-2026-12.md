@@ -57,11 +57,11 @@ The site root is now the public 「台股一週大事」 (week view of financial
 
 Order matters — follow `docs/public-site.md` exactly:
 1. Deploy the new build first (Access still locks the whole domain, so nothing leaks). Confirm `/app/` works after login.
-2. Then walk the owner through editing the existing Access application: production domain path `app` and `app/*`;
-   leave the `*.tw-trend-monitor.pages.dev` preview entry with an empty path (old previews still contain the old
-   root-level private data).
-3. Verify in a private window: `/`, `/calendar/`, `/market/` open without login; `/app/` and `/app/data/market.json`
-   ask for login; `/data/market.json` is 404; a preview URL still asks for login.
+2. Then walk the owner through adding a second Access application (`private-app`) for the private paths. Only after it is
+   confirmed active, remove the whole-domain entry from the original application, keeping its `*` preview entry (old
+   previews still contain the old root-level private data). Do not edit the whole-domain entry in place.
+3. Verify without a login: `/`, `/calendar/`, `/market/` open; `/app/`, `/app/data/market.json`, `/data/market.json`
+   and every preview URL ask for login.
 4. Ask the owner to update bookmarks to `/app/`.
 
 ## 4. Optional: business cycle signal (景氣燈號)

@@ -157,9 +157,10 @@ this in Traditional Chinese, one item at a time, and wait for confirmation:
    requested — any name is fine; a payment method may be asked for verification but the free
    plan is $0 for up to 50 users).
 2. **Access → Applications → Add an application → Self-hosted**.
-3. Application domain: `tw-trend-monitor.pages.dev` with path `app`, a second entry with path `app/*`, and a third
-   entry `*.tw-trend-monitor.pages.dev` (preview URLs) with an empty path. Use the actual project name if it differs.
-4. Add a policy: Action **Allow**, Include → **Emails** → the owner's Gmail address.
+3. Create two applications, both with domain `tw-trend-monitor.pages.dev` (use the actual project name if it differs):
+   `private-app` with an empty subdomain and six paths (`app`, `app/*`, `app*`, `data`, `data/*`, `data*`), and one for
+   preview URLs with subdomain `*` and an empty path. See `docs/public-site.md` for why each entry is needed.
+4. Add the same policy to both: Action **Allow**, Include → **Emails** → the owner's Gmail address.
 5. Keep the default login method **One-time PIN**. Save.
 
 Then ask the owner to open `/app/` in a private/incognito window: it must ask for an email

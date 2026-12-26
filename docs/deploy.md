@@ -107,9 +107,10 @@ scripts\deploy.bat
 
 1. Cloudflare 後台左側 **Zero Trust**（第一次會要求選方案，選 **Free**，最多 50 人免費）。
 2. **Access → Applications → Add an application → Self-hosted**。
-3. Application domain 填 `tw-trend-monitor.pages.dev`、path `app`；再新增一筆同網域 path `app/*`；
-   再新增一筆 `*.tw-trend-monitor.pages.dev`（預覽網址），path 留空白（預覽網址整個鎖住）。
-4. Policy：Action 選 **Allow**，Include 選 **Emails**，填你自己的 Email。
+3. 建立兩個應用程式，Domain 都選 `tw-trend-monitor.pages.dev`：
+   - `private-app`：Subdomain 空白，Path 共六筆 `app`、`app/*`、`app*`、`data`、`data/*`、`data*`；
+   - 預覽網址用：Subdomain 填 `*`，Path 留空白（預覽網址整個鎖住）。
+4. 兩個應用程式的 Policy 相同：Action 選 **Allow**，Include 選 **Emails**，填你自己的 Email。
 5. 登入方式用預設的 **One-time PIN**：之後打開網站會要求輸入 Email，收信取得驗證碼即可登入。
 
 Cloudflare 的介面偶爾會改名稱或位置；找不到時，以 Cloudflare 官方文件「Cloudflare Access：self-hosted application」為準。
