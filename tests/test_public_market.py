@@ -17,7 +17,8 @@ def _chart(n):
 def _index(sym):
     return {"symbol": sym, "name": sym, "date": "2026-12-24", "close": 100, "chg1": 0.01, "chg5": 0.02, "chg20": 0.03,
             "chg60": 0.04, "dd252": -0.05, "trend": TREND, "weakness": {"level": 2, "label": "轉弱"},
-            "sar": {"up": True}, "chart": _chart(66), "chart_long": _chart(260), "levels": [], "signals": []}
+            "sar": {"up": True}, "chart": _chart(66), "chart_long": _chart(260),
+            "levels": [{"label": "20 日線（月線）", "price": 99, "dist": 0.01, "slope": "上揚"}], "signals": [{"id": "x"}]}
 
 
 def _item(sym):
@@ -52,6 +53,9 @@ def test_public_market_whitelist():
         assert bad not in text, bad
     ch = p["indices"][0]["chart"]
     assert len(ch["t"]) == pm.CHART_BARS and set(ch) == set(pm.CHART_KEYS)
+    t = p["indices"][0]
+    assert t["slug"] == "taiex" and len(t["long"]["t"]) == 260 and "ma10" in t["long"] and "sar" not in t["long"]
+    assert t["levels"] == [{"label": "20 日線（月線）", "price": 99, "dist": 0.01, "slope": "上揚"}]
     assert p["breadth"] == {"n": 1800, "above_ma20": 0.4, "above_ma60": 0.5, "limit_up_5": 30}
     assert p["chips"]["margin"]["amt_e"] == 3000
 
@@ -69,7 +73,7 @@ def test_public_inst_drops_judgement():
 def test_build_pages_isolated_and_listed(tmp_path):
     pm.build(tmp_path, MARKET, INST, "https://example.test")
     cal.build(tmp_path, base_url="https://example.test")
-    for page in ("market/index.html", "market/inst/index.html"):
+    for page in ("market/index.html", "market/inst/index.html", "market/taiex/index.html", "market/tpex/index.html"):
         html = (tmp_path / page).read_text(encoding="utf-8")
         assert 'content="index, follow"' in html and "本站不提供任何投資建議" in html
         json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S).group(1))
@@ -87,4 +91,7 @@ def test_build_pages_isolated_and_listed(tmp_path):
     assert "Disallow" not in robots and "/app" not in robots
     sitemap = (tmp_path / "sitemap.xml").read_text()
     assert "https://example.test/market/</loc>" in sitemap and "https://example.test/market/inst/</loc>" in sitemap
+    assert "https://example.test/market/taiex/</loc>" in sitemap
+    taiex = (tmp_path / "market/taiex/index.html").read_text(encoding="utf-8")
+    assert 'data-sym="TAIEX"' in taiex and "<title>TAIEX走勢與關鍵價位" in taiex
     assert "/data/" not in sitemap

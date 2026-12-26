@@ -25,17 +25,21 @@ WEB_DIR = Path(__file__).resolve().parents[3] / "web"
 PUBLIC_INDICES = ("TAIEX", "TPEX")
 CHART_BARS = 120
 CHART_KEYS = ("t", "o", "h", "l", "c", "v", "ma20", "ma60")
+LONG_KEYS = ("t", "o", "h", "l", "c", "v", "ma10", "ma20", "ma60")      # 指數詳細頁（約一年）
+LEVEL_KEYS = ("label", "price", "dist", "slope")
+INDEX_SLUG = {"TAIEX": "taiex", "TPEX": "tpex"}
 INST_ITEM_KEYS = ("symbol", "name", "industry", "size", "amt_e", "lots", "buy_days", "sell_days", "vol_share", "chg",
                   "foreign_e", "trust_e", "foreign_days", "trust_days")
 DISCLAIMER = ("本頁數據整理自臺灣證券交易所、證券櫃檯買賣中心、臺灣期貨交易所公開資料，僅供參考，"
               "實際以官方公布為準。本站不提供任何投資建議，也不對個股做買賣推薦。")
 
 
-def _chart(ch: dict | None) -> dict | None:
+def _chart(ch: dict | None, keys=CHART_KEYS, bars: int | None = CHART_BARS) -> dict | None:
     if not ch or not ch.get("t"):
         return None
     n = len(ch["t"])
-    return {k: list(ch[k][-CHART_BARS:]) for k in CHART_KEYS if isinstance(ch.get(k), list) and len(ch[k]) == n}
+    cut = -bars if bars else 0
+    return {k: list(ch[k][cut:]) for k in keys if isinstance(ch.get(k), list) and len(ch[k]) == n}
 
 
 def public_market(market: dict) -> dict:
@@ -46,7 +50,10 @@ def public_market(market: dict) -> dict:
             continue
         indices.append({k: x.get(k) for k in ("symbol", "name", "date", "close", "chg1", "chg5", "chg20", "chg60",
                                               "dd252")}
-                       | {"chart": _chart(x.get("chart_long") or x.get("chart"))})
+                       | {"slug": INDEX_SLUG[x["symbol"]],
+                          "chart": _chart(x.get("chart_long") or x.get("chart")),
+                          "long": _chart(x.get("chart_long") or x.get("chart"), LONG_KEYS, None),
+                          "levels": [{k: lv.get(k) for k in LEVEL_KEYS if k in lv} for lv in x.get("levels") or []]})
     b = market.get("breadth") or {}
     chips = market.get("chips") or None
     if chips:
@@ -160,9 +167,20 @@ def build(out: Path, market: dict, inst: dict | None, base_url: str) -> dict:
             sub="上市櫃普通股的外資、投信買賣超排行。只是資料整理，不代表推薦或後續漲跌。",
             body='<div id="inst"></div>', kind="inst"),
     }
+    for x in pm["indices"]:
+        name, dd = x["name"], x.get("date") or d
+        tag = f"（{dd}）" if dd else ""
+        pages[f"/market/{x['slug']}/"] = dict(
+            title=f"{name}走勢與關鍵價位｜K 線、均線、成交量{tag}",
+            h1=f"{name}",
+            desc=f"{name}近一年 K 線、10／20／60 日均線與成交量，關鍵價位（均線、近期高低點）與近 20 個交易日行情，"
+                 "整理自證交所、櫃買中心公開資料。",
+            sub=f"{name}的走勢與關鍵價位。只呈現數字，不做多空判斷。<a href=\"/market/\">‹ 回市場總覽</a>",
+            body=f'<div id="index" data-sym="{html.escape(x["symbol"])}"></div>', kind="index", nav_current="/market/")
     for path, kw in pages.items():
-        nav = site_nav(path)
+        nav = site_nav(kw.pop("nav_current", path))
         f = out / path.strip("/") / "index.html"
+        f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(_page(path=path, base=base_url, nav=nav, data_date=pi["date"] if kw["kind"] == "inst" else d, **kw),
                      encoding="utf-8")
     write_robots_sitemap(out, base_url, d or datetime.now().date().isoformat())

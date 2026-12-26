@@ -56,8 +56,8 @@ function lineChart(el, lines, refs = []) {
 function renderMarket(m) {
   const box = $("#market");
   const b = m.breadth || {};
-  const idx = (m.indices || []).map((x, i) => `<div class="card">
-      <div class="row"><h3>${esc(x.name)}</h3><span class="small muted">${esc(x.date)}</span></div>
+  const idx = (m.indices || []).map((x, i) => `<div class="card clickable" data-href="/market/${esc(x.slug)}/">
+      <div class="row"><h3><a href="/market/${esc(x.slug)}/">${esc(x.name)}</a></h3><span class="small muted">${esc(x.date)}　<a class="more" href="/market/${esc(x.slug)}/">詳細 ›</a></span></div>
       <div class="row"><span class="price">${fmt(x.close)}</span><span class="num ${cls(x.chg1)}">${pct(x.chg1, 2)}</span></div>
       <div class="small muted num">5 日 <span class="${cls(x.chg5)}">${pct(x.chg5)}</span>・20 日 <span class="${cls(x.chg20)}">${pct(x.chg20)}</span>・60 日 <span class="${cls(x.chg60)}">${pct(x.chg60)}</span>・距一年高點 ${pct(x.dd252)}</div>
       <div class="chart" id="ichart${i}"></div>
@@ -124,6 +124,67 @@ function renderChips(ch) {
   if (lt) lineChart($("#clarge"), [{ data: lt.series.top10, color: "#d9822b" }, { data: lt.series.legal10, color: "#2b6fd6" }, { data: lt.series.foreign, color: "#8a5cf6" }], [0]);
 }
 
+document.addEventListener("click", (e) => {
+  const card = e.target.closest(".card.clickable[data-href]");
+  if (card && !e.target.closest("a, button")) location.href = card.dataset.href;
+});
+
+/* ---------------- 指數詳細頁 ---------------- */
+const RANGES = [["1 個月", 22], ["3 個月", 66], ["6 個月", 130], ["1 年", 0]];
+function renderIndex(m, sym) {
+  const box = $("#index");
+  const x = (m.indices || []).find((i) => i.symbol === sym);
+  if (!x || !x.long) { box.innerHTML = `<div class="card"><p class="muted">目前沒有這個指數的資料。</p></div>`; return; }
+  const ch = x.long, n = ch.t.length;
+  const hasVol = ch.v && ch.v.some((v) => v);
+  const rows = [];
+  for (let i = n - 1; i >= Math.max(1, n - 20); i--) {
+    const chg = ch.c[i - 1] ? ch.c[i] / ch.c[i - 1] - 1 : null;
+    rows.push(`<tr><td>${esc(ch.t[i])}</td><td>${fmt(ch.o[i])}</td><td>${fmt(ch.h[i])}</td><td>${fmt(ch.l[i])}</td><td><b>${fmt(ch.c[i])}</b></td>
+      <td class="${cls(chg)}">${pct(chg, 2)}</td>${hasVol ? `<td>${ch.v[i] == null ? "—" : fmt(ch.v[i] / 1e8, 1)}</td>` : ""}</tr>`);
+  }
+  box.innerHTML = `<div class="card">
+      <div class="row"><span class="price big">${fmt(x.close)}</span><span class="num ${cls(x.chg1)}" style="font-size:18px">${pct(x.chg1, 2)}</span><span class="small muted" style="margin-left:auto">${esc(x.date)}</span></div>
+      <div class="small muted num">5 日 <span class="${cls(x.chg5)}">${pct(x.chg5)}</span>・20 日 <span class="${cls(x.chg20)}">${pct(x.chg20)}</span>・60 日 <span class="${cls(x.chg60)}">${pct(x.chg60)}</span>・距一年高點 ${pct(x.dd252)}</div>
+      <div class="seg" role="group" aria-label="期間" style="margin-top:10px">${RANGES.map(([l, k], i) => `<button data-bars="${k}" aria-pressed="${i === 2}">${l}</button>`).join("")}</div>
+      <div class="chart huge" id="dchart"></div>
+      <div class="small muted legend"><span style="color:#c08a1e">━ 10 日均線</span>　<span style="color:#8a5cf6">━ 20 日均線</span>　<span style="color:#2b8fd6">━ 60 日均線</span>${hasVol ? "　柱狀：成交量" : ""}</div>
+    </div>
+    <div class="two">
+      <div class="card"><h3>關鍵價位</h3><div class="table-wrap"><table>
+        <thead><tr><th>位置</th><th>價格</th><th>與收盤差距</th></tr></thead>
+        <tbody>${(x.levels || []).map((l) => { const d = 1 / (1 + l.dist) - 1; return `<tr><td>${esc(l.label)}${l.slope ? `<span class="small muted">（${esc(l.slope)}）</span>` : ""}</td><td>${fmt(l.price)}</td><td class="${cls(d)}">${pct(d)}</td></tr>`; }).join("")}</tbody></table></div>
+        <p class="small muted">與收盤差距＝（價位 ÷ 收盤 − 1）：負值表示該價位低於收盤，正值表示高於收盤。均線後的「上揚／下彎」是與數日前的均線值比較。</p></div>
+      <div class="card"><h3>近 20 個交易日行情</h3><div class="table-wrap"><table>
+        <thead><tr><th>日期</th><th>開盤</th><th>最高</th><th>最低</th><th>收盤</th><th>漲跌</th>${hasVol ? "<th>成交量（億股）</th>" : ""}</tr></thead>
+        <tbody>${rows.join("")}</tbody></table></div></div>
+    </div>`;
+  if (!window.LightweightCharts) return;
+  const chart = baseChart($("#dchart"), { handleScroll: true, handleScale: true });
+  const up = css("--up"), down = css("--down");
+  const cs = chart.addCandlestickSeries({ upColor: up, downColor: down, borderUpColor: up, borderDownColor: down, wickUpColor: up, wickDownColor: down });
+  cs.setData(ch.t.map((t, i) => ({ time: t, open: ch.o[i], high: ch.h[i], low: ch.l[i], close: ch.c[i] })));
+  [["ma10", "#c08a1e"], ["ma20", "#8a5cf6"], ["ma60", "#2b8fd6"]].forEach(([k, color]) => {
+    if (!ch[k]) return;
+    const l = chart.addLineSeries({ color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    l.setData(ch.t.map((t, i) => (ch[k][i] == null ? { time: t } : { time: t, value: ch[k][i] })));
+  });
+  if (hasVol) {
+    const v = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "vol", color: css("--line") });
+    chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+    v.setData(ch.t.map((t, i) => ({ time: t, value: ch.v[i] || 0, color: ch.c[i] >= ch.o[i] ? up + "55" : down + "55" })));
+  }
+  const show = (bars) => {
+    if (!bars || bars >= n) chart.timeScale().fitContent();
+    else chart.timeScale().setVisibleLogicalRange({ from: n - bars - 0.5, to: n - 0.5 });
+  };
+  show(130);
+  box.querySelectorAll("[data-bars]").forEach((b) => b.addEventListener("click", () => {
+    box.querySelectorAll("[data-bars]").forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+    show(+b.dataset.bars);
+  }));
+}
+
 /* ---------------- 法人買賣 ---------------- */
 const sel = { w: 0, who: "foreign" };
 try { Object.assign(sel, JSON.parse(localStorage.getItem("mkt.inst") || "{}")); } catch { /* 無法使用 localStorage */ }
@@ -166,7 +227,7 @@ function renderInst(d) {
 
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".seg button");
-  if (!b || !window.__data) return;
+  if (!b || !window.__data || !b.closest("#inst")) return;
   if (b.dataset.w != null) sel.w = +b.dataset.w;
   if (b.dataset.who) sel.who = b.dataset.who;
   try { localStorage.setItem("mkt.inst", JSON.stringify(sel)); } catch { /* 無法使用 localStorage */ }
@@ -183,6 +244,7 @@ document.addEventListener("click", (e) => {
     $("#loading")?.remove();
     if (kind === "market") renderMarket(data.market);
     if (kind === "inst") renderInst(data.inst);
+    if (kind === "index") renderIndex(data.market, $("#index").dataset.sym);
   } catch (err) {
     $("#loading").textContent = `資料載入失敗（${err.message}），請稍後再試。`;
   }
