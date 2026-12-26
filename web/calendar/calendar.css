@@ -60,7 +60,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .chip { width: 100%; text-align: left; font: inherit; font-size: 12px; line-height: 1.3; padding: 3px 6px;
   border-radius: 5px; cursor: pointer; border: 1px solid var(--c);
   background: color-mix(in srgb, var(--c) 14%, var(--card)); color: var(--text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  overflow-wrap: anywhere; }
 .chip.imp-high { background: var(--c); color: #fff; font-weight: 600; }
 .chip.imp-low { border-color: transparent; }
 .chip.tentative { border-style: dashed; }
